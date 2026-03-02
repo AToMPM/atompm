@@ -17,7 +17,7 @@ module.exports = {
 
     webdriver: {
         start_process: true,
-        server_path: require('chromedriver').path,
+        server_path: process.env.CHROMEDRIVER_PATH || require('chromedriver').path,
         port: 4444,
         cli_args: [],
         log_path: 'logs'
