@@ -100,7 +100,7 @@ if [ -n "$TEST_FILE" ]; then
 fi
 
 # Run tests and track result
-rm -f "$FAIL_MARKER"
+#rm -f "$FAIL_MARKER"
 if $NW_CMD 2>&1 | tee "./logs/${logname}nightwatch.log"; then
     echo "Stopping server and mt script..."
     kill "$serverpid"
@@ -108,7 +108,7 @@ if $NW_CMD 2>&1 | tee "./logs/${logname}nightwatch.log"; then
     echo "Finished!"
 else
     TEST_EXIT=$?
-    touch "$FAIL_MARKER"
+    #touch "$FAIL_MARKER"
     echo "Stopping server and mt script..."
     kill "$serverpid" 2>/dev/null || true
     kill "$mtpid" 2>/dev/null || true

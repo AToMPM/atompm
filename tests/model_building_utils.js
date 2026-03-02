@@ -311,9 +311,11 @@ function save_model(client, folder_name, model_name) {
     let save_button = "#\\2f Toolbars\\2f MainMenu\\2f MainMenu\\2e buttons\\2e model\\2f saveModelAs";
     let new_file_text = "#new_file";
 
-    client.waitForElementPresent(save_button, 5000, "Looking for save button")
+    client.waitForElementNotPresent("#dialog_btn", 2000, "Ensure no previous dialog is present")
+        .waitForElementPresent(save_button, 5000, "Looking for save button")
         .waitForElementVisible(save_button, 5000, "Save button visible and clickable")
-        .pause(300)
+        .pause(1000)
+        .moveToElement(save_button, 1, 1)
         .click(save_button)
         .waitForElementPresent("#dialog_btn", 20000, "Save menu opens");
 
