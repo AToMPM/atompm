@@ -41,9 +41,28 @@ async function login(client, username, pass) {
     });
 }
 
+// Log in through the login form, but only if the page is showing it.
+// Lets a single testcase run on its own (run_tests.sh --testcase "..."),
+// since that skips the suite's 'Login' testcase. No-op once logged in.
+async function ensure_logged_in(client, username, pass) {
+    // leave the suite's own 'Login' testcase to do (and assert) the login
+    if (client.currentTest && client.currentTest.name === 'Login') {
+        return;
+    }
+    const login_visible = await client.isVisible({
+        selector: '#div_login',
+        suppressNotFoundErrors: true,
+        timeout: 0
+    });
+    if (login_visible === true) {
+        await login(client, username, pass);
+    }
+}
+
 module.exports = {
     '@disabled': true,
     user_exists,
     create_user,
     login,
+    ensure_logged_in,
 };

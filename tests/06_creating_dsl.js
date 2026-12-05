@@ -125,6 +125,7 @@ module.exports = {
     beforeEach: async function (client) {
         await client.url('http://localhost:8124/atompm').pause(300);
         mouse_tracking.track_mouse(client);
+        await user_utils.ensure_logged_in(client);
     },
 
     'Login': async function (client) {

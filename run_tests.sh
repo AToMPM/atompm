@@ -5,15 +5,27 @@ set -e
 set -o pipefail
 
 # Parse arguments
+#   ./run_tests.sh [--headless] [tests/NN_name.js] [--testcase "Testcase name"]
+# --testcase runs a single testcase of the given test file (Nightwatch only
+# runs that one; tests log in via user_utils.ensure_logged_in in beforeEach).
 HEADLESS=false
 TEST_FILE=""
+TESTCASE=""
 
-for arg in "$@"; do
-    case "$arg" in
+while [ $# -gt 0 ]; do
+    case "$1" in
         --headless) HEADLESS=true ;;
-        *) TEST_FILE="$arg" ;;
+        --testcase) TESTCASE="$2"; shift ;;
+        --testcase=*) TESTCASE="${1#--testcase=}" ;;
+        *) TEST_FILE="$1" ;;
     esac
+    shift
 done
+
+if [ -n "$TESTCASE" ] && [ -z "$TEST_FILE" ]; then
+    echo "--testcase needs a test file, e.g. ./run_tests.sh tests/06_creating_dsl.js --testcase \"Create model\""
+    exit 2
+fi
 
 # Derive log prefix from test filename
 if [ -n "$TEST_FILE" ]; then
@@ -85,23 +97,25 @@ fi
 
 # Build nightwatch command
 echo "Starting tests..."
-NW_CMD="./node_modules/nightwatch/bin/nightwatch"
+NW_CMD=(./node_modules/nightwatch/bin/nightwatch)
 
 if [ "$HEADLESS" = true ]; then
-    NW_CMD="$NW_CMD -e run_headless"
+    NW_CMD+=(-e run_headless)
 fi
 
 if [ -n "$VERBOSE_FLAG" ]; then
-    NW_CMD="$NW_CMD $VERBOSE_FLAG"
+    NW_CMD+=("$VERBOSE_FLAG")
 fi
 
-if [ -n "$TEST_FILE" ]; then
-    NW_CMD="$NW_CMD $TEST_FILE"
+if [ -n "$TESTCASE" ]; then
+    NW_CMD+=(--test "$TEST_FILE" --testcase "$TESTCASE")
+elif [ -n "$TEST_FILE" ]; then
+    NW_CMD+=("$TEST_FILE")
 fi
 
 # Run tests and track result
 #rm -f "$FAIL_MARKER"
-if $NW_CMD 2>&1 | tee "./logs/${logname}nightwatch.log"; then
+if "${NW_CMD[@]}" 2>&1 | tee "./logs/${logname}nightwatch.log"; then
     echo "Stopping server and mt script..."
     kill "$serverpid"
     kill "$mtpid"
