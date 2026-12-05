@@ -529,7 +529,10 @@ module.exports = {
 
                 model_building_utils.create_assoc(client, from_class_div, to_class_div, undefined, offset, offset2);
             } else {
-                model_building_utils.move_element(client, to_class_div, from_class_div, [0, 0], [0, 0])
+                // grab/drop the icons' shapes (80px above the label), not the labels:
+                // other links attach at the label centre, so pressing there grabs a
+                // link instead of the icon and the containment drag silently does nothing
+                model_building_utils.move_element(client, to_class_div, from_class_div, [0, -80], [0, -80])
             }
 
             num_elements++;
