@@ -46,8 +46,5 @@ module.exports = {
         model_building_utils.rename_model(client, "~", old_filename, new_filename)
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 };

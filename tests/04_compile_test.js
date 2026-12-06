@@ -27,8 +27,5 @@ module.exports = {
         model_building_utils.compile_model(client, "CS", folder_name, "classDiagram.umlIcons.metamodel");
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 };

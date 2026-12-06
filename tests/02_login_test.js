@@ -25,8 +25,5 @@ module.exports = {
         //await user_utils.login(client, username);
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 };

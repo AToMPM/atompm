@@ -17,7 +17,7 @@ module.exports = {
 
     webdriver: {
         start_process: true,
-        server_path: require('chromedriver').path,
+        server_path: process.env.CHROMEDRIVER_PATH || require('chromedriver').path,
         port: 4444,
         cli_args: [],
         log_path: 'logs'
@@ -39,12 +39,14 @@ module.exports = {
                 browserName: 'chrome',
                 chromeOptions: {
                     binary: process.env.CHROME_PATH || undefined,
-                    args: ['disable-gpu', 'remote-debugging-port=9222']
+                    args: ['disable-gpu']
                 },
                 'goog:chromeOptions': {
                     binary: process.env.CHROME_PATH || undefined,
-                    args: ['disable-gpu', 'remote-debugging-port=9222']
-                }
+                    args: ['disable-gpu']
+                },
+                // keep every browser console message, for logs/<test>_browser.log
+                'goog:loggingPrefs': { browser: 'ALL' }
             }
         },
 
@@ -57,11 +59,11 @@ module.exports = {
                         'headless',
                         'window-size=1920,1080',
                         'disable-gpu',
-                        'remote-debugging-port=9222',
                         'no-sandbox',
                         'disable-dev-shm-usage'
                     ]
-                }
+                },
+                'goog:loggingPrefs': { browser: 'ALL' }
             }
         }
     }

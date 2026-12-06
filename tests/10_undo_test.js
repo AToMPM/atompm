@@ -45,8 +45,5 @@ module.exports = {
         client.waitForElementNotPresent(class_div, 1000, "Class deleted for second time")
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 };

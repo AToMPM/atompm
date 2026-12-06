@@ -25,9 +25,12 @@ function track_mouse(client) {
         document.body.appendChild(seleniumFollowerImg);
 
         // Track mouse movements and re-position the mouse follower.
-        $(document).mousemove(function (e) {
-            $("#selenium_mouse_follower").css({ left: e.pageX, top: e.pageY });
-        })
+        // capture phase on window: sees every move, even ones the page's own
+        // handlers stop from propagating; plain DOM, so no jQuery needed
+        window.addEventListener('mousemove', function (e) {
+            seleniumFollowerImg.style.left = e.pageX + 'px';
+            seleniumFollowerImg.style.top = e.pageY + 'px';
+        }, true);
 
     });
 }

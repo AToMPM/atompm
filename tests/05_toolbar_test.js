@@ -19,9 +19,6 @@ module.exports = {
         model_building_utils.load_toolbar(client, [filename]);
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 
 };

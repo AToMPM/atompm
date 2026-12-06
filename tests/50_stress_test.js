@@ -58,9 +58,6 @@ module.exports = {
         // test_utils.getFiles(client, user, '/**/*.model', test_utils.load_model);
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 
 };

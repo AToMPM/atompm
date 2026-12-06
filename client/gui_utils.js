@@ -583,6 +583,7 @@ GUIUtils = function(){
 				div.attr("id", tb + '/' + name);
 				div.attr("title", tooltip);
 				div.click(function (ev) {
+					console.log('toolbar button clicked: ' + tb + '/' + name);
 					var res = HttpUtils.safeEval(code);
 					if (res['$uerr'])
 						WindowManagement.openDialog(

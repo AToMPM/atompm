@@ -236,9 +236,6 @@ module.exports = {
             .click(dialog_btn);
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 
 };

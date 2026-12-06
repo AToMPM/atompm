@@ -4,24 +4,46 @@
  * See COPYING.lesser and README.md in the root of this project for full details
  */
 
-async function user_exists(client, username, password) {
-    await client.execute(
-        function (username, password) {
-            UserManagement.validateCredentials(username, password);
-        }, [username, password]);
-
-    let user_exists = false;
-    await client.getText('div[id=div_login_error]', function (result) {
-        user_exists = !result.value.includes('login failed');
-    });
-    return user_exists;
+// Wait until the server has answered a login or sign-up attempt: either the
+// login screen is gone (success) or the given error box shows a message.
+// Returns the error text ('' on success).
+async function wait_for_login_reply(client, error_div, timeout) {
+    let error_text = '';
+    await client.waitUntil(async function () {
+        error_text = await client.getText(error_div);
+        const login_visible = await client.isVisible('#div_login');
+        return error_text !== '' || login_visible === false;
+    }, timeout, 100, 'Server answered (' + error_div + ')');
+    return error_text;
 }
 
+// Try to log in through the login form. If the user exists with this
+// password, this logs them in. Returns false only if the server reports
+// that the user doesn't exist.
+async function user_exists(client, username, password) {
+    await client.waitForElementVisible('#div_login', 10000, 'Login screen shown');
+    await client.updateValue('#input_username', username);
+    await client.updateValue('#input_password', password);
+    await client.click('#login_button');
+
+    const error_text = await wait_for_login_reply(client, '#div_login_error', 10000);
+    return !error_text.includes('login failed');
+}
+
+// Sign up through the "create one now" form and wait until the server has
+// finished creating the user (it copies users/(default)/ and then writes
+// passwd before answering), which also logs the new user in.
 async function create_user(client, username, password) {
-    await client.execute(
-        function (username, password) {
-            UserManagement.signup(username, password);
-        }, [username, password]);
+    await client.click({selector: 'create one now', locateStrategy: 'link text'});
+    await client.waitForElementVisible('#form_signup', 2000, 'Sign-up form shown');
+    await client.updateValue('#new_username', username);
+    await client.updateValue('#new_password', password);
+    await client.updateValue('#new_password2', password);
+    await client.click('#form_signup a.enabled_link');
+
+    const error_text = await wait_for_login_reply(client, '#div_signup_error', 30000);
+    client.assert.strictEqual(error_text, '', 'Sign-up succeeded');
+    await client.waitForElementNotVisible('#div_login', 1000, 'Login screen hidden after sign-up');
 }
 
 async function login(client, username, pass) {
@@ -41,9 +63,28 @@ async function login(client, username, pass) {
     });
 }
 
+// Log in through the login form, but only if the page is showing it.
+// Lets a single testcase run on its own (run_tests.sh --testcase "..."),
+// since that skips the suite's 'Login' testcase. No-op once logged in.
+async function ensure_logged_in(client, username, pass) {
+    // leave the suite's own 'Login' testcase to do (and assert) the login
+    if (client.currentTest && client.currentTest.name === 'Login') {
+        return;
+    }
+    const login_visible = await client.isVisible({
+        selector: '#div_login',
+        suppressNotFoundErrors: true,
+        timeout: 0
+    });
+    if (login_visible === true) {
+        await login(client, username, pass);
+    }
+}
+
 module.exports = {
     '@disabled': true,
     user_exists,
     create_user,
     login,
+    ensure_logged_in,
 };

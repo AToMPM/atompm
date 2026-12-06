@@ -312,11 +312,15 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 						__valignText(vobj);
 				}
 
+				/* redraw the selection around the changed icon, but only if it
+					is still selected when the redraw runs: a selection cleared
+					in the meantime (e.g., by Esc) must not come back */
 				if( __isSelected(step['id']) )
 					utils.doAfterUnlessRepeated(
-						function(selection) {
-							__select(selection);
-						}, [__selection['items']], 5
+						function() {
+							if( __selection != undefined )
+								__select(__selection['items']);
+						}, [], 5
 					);
 			}
 
