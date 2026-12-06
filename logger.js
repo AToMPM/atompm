@@ -39,19 +39,19 @@ function get_level() {
 }
 
 function log(log_level, msg) {
-    if (log_level.toLowerCase() === "ERROR") {
+    if (log_level.toUpperCase() === "ERROR") {
         error(msg);
-    } else if (log_level.toLowerCase() === "WARN") {
+    } else if (log_level.toUpperCase() === "WARN") {
         warn(msg);
-    } else if (log_level.toLowerCase() === "INFO") {
+    } else if (log_level.toUpperCase() === "INFO") {
         info(msg);
-    } else if (log_level.toLowerCase() === "HTTP") {
+    } else if (log_level.toUpperCase() === "HTTP") {
         http(msg);
-    } else if (log_level.toLowerCase() === "VERBOSE") {
+    } else if (log_level.toUpperCase() === "VERBOSE") {
         verbose(msg);
-    } else if (log_level.toLowerCase() === "DEBUG") {
+    } else if (log_level.toUpperCase() === "DEBUG") {
         debug(msg);
-    } else if (log_level.toLowerCase() === "SILLY") {
+    } else if (log_level.toUpperCase() === "SILLY") {
         silly(msg);
     }
 }
@@ -64,12 +64,22 @@ function _get_stack_loc() {
     return loc[0] + "(" + loc[1].padStart(4, ' ') + ")"
 }
 
+// local wall-clock time, HH:MM:SS.mmm, to line log entries up with test steps
+function _get_time() {
+    const d = new Date();
+    const pad = (n, w) => String(n).padStart(w, '0');
+    return pad(d.getHours(), 2) + ":" + pad(d.getMinutes(), 2) + ":" +
+        pad(d.getSeconds(), 2) + "." + pad(d.getMilliseconds(), 3);
+}
+
+// NOTE: _get_stack_loc() must be called directly from these two functions
+// (it reads a fixed stack depth to find the logging call's location)
 function _get_postfix() {
-    return _get_stack_loc()
+    return _get_time() + " " + _get_stack_loc()
 }
 
 function _get_prefix() {
-    return "\%\%\%\%" + _get_stack_loc() + "::"
+    return "\%\%\%\%" + _get_time() + " " + _get_stack_loc() + "::"
 }
 
 function error(msg) {
