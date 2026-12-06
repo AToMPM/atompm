@@ -184,6 +184,15 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
         .click("#dialog_btn")
         .waitForElementNotPresent("#dialog_btn", 3000, "Editing menu closes")
 
+    // wait until the server's change has come back and been drawn, so the
+    // next action does not race it: fields shown as text on the element
+    // (name, typename, textContent) must show their new value
+    for (const [key, value] of Object.entries(attrs)) {
+        if (/#tr_(name|typename|textContent) /.test(key) && typeof value === 'string' && value !== '') {
+            client.expect.element(element_div).text.to.contain(value);
+        }
+    }
+
     deselect_all(client);
 }
 
