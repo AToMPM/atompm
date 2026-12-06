@@ -425,7 +425,16 @@ function load_multiple_models(client, fnames) {
                 _loadModel(fname);
             }, [name]);
 
-        client.pause(2000);
+        // wait until the load has finished: the title shows the model, or
+        // an error dialog opened
+        client.waitUntil(async function () {
+            const title = await new Promise(resolve =>
+                client.getTitle(t => resolve(t)));
+            const dialogs = await new Promise(resolve =>
+                client.elements('css selector', '#dialog_btn', r => resolve(r.value)));
+            return (typeof title === 'string' && title.includes(name)) ||
+                (Array.isArray(dialogs) && dialogs.length > 0);
+        }, 10000, 100, "Model load finished: " + name);
 
         client.elements('css selector', '#dialog_btn', function (result) {
             if (result.value && result.value.length > 0) {
