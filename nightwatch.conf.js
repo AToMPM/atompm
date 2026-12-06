@@ -39,11 +39,11 @@ module.exports = {
                 browserName: 'chrome',
                 chromeOptions: {
                     binary: process.env.CHROME_PATH || undefined,
-                    args: ['disable-gpu', 'remote-debugging-port=9222']
+                    args: ['disable-gpu']
                 },
                 'goog:chromeOptions': {
                     binary: process.env.CHROME_PATH || undefined,
-                    args: ['disable-gpu', 'remote-debugging-port=9222']
+                    args: ['disable-gpu']
                 }
             }
         },
@@ -57,7 +57,6 @@ module.exports = {
                         'headless',
                         'window-size=1920,1080',
                         'disable-gpu',
-                        'remote-debugging-port=9222',
                         'no-sandbox',
                         'disable-dev-shm-usage'
                     ]
