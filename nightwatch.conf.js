@@ -44,7 +44,9 @@ module.exports = {
                 'goog:chromeOptions': {
                     binary: process.env.CHROME_PATH || undefined,
                     args: ['disable-gpu']
-                }
+                },
+                // keep every browser console message, for logs/<test>_browser.log
+                'goog:loggingPrefs': { browser: 'ALL' }
             }
         },
 
@@ -60,7 +62,8 @@ module.exports = {
                         'no-sandbox',
                         'disable-dev-shm-usage'
                     ]
-                }
+                },
+                'goog:loggingPrefs': { browser: 'ALL' }
             }
         }
     }

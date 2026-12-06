@@ -217,8 +217,5 @@ module.exports = {
         client.pause(1000);
     },
 
-    after: function (client) {
-        client.end();
-    },
 
 };

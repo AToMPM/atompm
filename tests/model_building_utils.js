@@ -337,8 +337,17 @@ function save_model(client, folder_name, model_name) {
         .waitForElementVisible(save_button, 5000, "Save button visible and clickable")
         .expect.element('#div_dim_bg').to.have.css('display').which.equals('none');
 
-    client.pause(1000)
-        .click(save_button)
+    // click with a real mouse move + click, like the other helpers
+    let save_ele;
+    client.findElement(save_button, response => {
+        save_ele = response.value;
+    })
+        .perform(function () {
+            const actions = this.actions({ async: false });
+            return actions
+                .move({ 'origin': save_ele })
+                .click();
+        })
         .waitForElementPresent("#dialog_btn", 20000, "Save menu opens");
 
     navigate_to_folder(client, folder_name);
