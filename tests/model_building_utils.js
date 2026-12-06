@@ -89,6 +89,12 @@ function move_element(client, from_div, to_div, from_offset, to_offset) {
 
     this.deselect_all(client);
 
+    // remember where the element is, to check below that the drag moved it
+    let before;
+    client.getLocation(from_div, response => {
+        before = response.value;
+    });
+
     let start, end;
     client.findElement(from_div, response => {
         start = response.value;
@@ -111,6 +117,18 @@ function move_element(client, from_div, to_div, from_offset, to_offset) {
 
             //dragAndDrop(start, end);
         });
+
+    // fail here, not steps later, if the drag silently did nothing
+    // (e.g. it grabbed something else, or the element was being redrawn)
+    // (in these queued-style tests, `await client.getLocation()` inside
+    // waitUntil gives the command chain, not the value: use the callback)
+    client.waitUntil(async function () {
+        const now = await new Promise(resolve =>
+            client.getLocation(from_div, response => resolve(response.value)));
+        return now !== undefined && now !== null &&
+            (Math.abs(now.x - before.x) > 5 || Math.abs(now.y - before.y) > 5);
+    }, 5000, 100, "Element did not move: " + from_div + " -> " + to_div);
+    client.assert.ok(true, "Moved element: " + from_div + " -> " + to_div);
 
     this.deselect_all(client);
 }

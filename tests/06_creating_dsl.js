@@ -364,6 +364,8 @@ module.exports = {
 
             model_building_utils.create_class(client, 20, 200, num_elements, textType);
             model_building_utils.set_attribs(client, num_elements, attrs, textType);
+            // wait for the server's change to be drawn before dragging the text
+            client.expect.element(textDiv).text.to.contain(text);
 
             num_elements++;
 
