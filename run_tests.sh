@@ -58,16 +58,16 @@ serverpid=$!
 
 # wait for server to be ready
 echo "Waiting for server to be ready..."
-MAX_RETRIES=30
+MAX_RETRIES=150
 RETRY_COUNT=0
 while ! curl -s http://localhost:8124/favicon.png > /dev/null; do
     RETRY_COUNT=$((RETRY_COUNT+1))
     if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
-        echo "Server failed to start after $MAX_RETRIES seconds"
+        echo "Server failed to start after 30 seconds"
         kill "$serverpid"
         exit 1
     fi
-    sleep 1
+    sleep 0.2
 done
 echo "Server is ready."
 
@@ -83,7 +83,16 @@ fi
 echo "Starting model transformation script..."
 python3 mt/main.py > "./logs/${logname}python.log" 2>&1 &
 mtpid=$!
-sleep 3
+
+# wait until it accepts connections on its port (mt/httpd.py), up to 15s
+RETRY_COUNT=0
+while ! curl -s -o /dev/null -m 1 http://127.0.0.1:8125/; do
+    RETRY_COUNT=$((RETRY_COUNT+1))
+    if [ $RETRY_COUNT -ge 75 ] || ! kill -0 "${mtpid}" 2>/dev/null; then
+        break
+    fi
+    sleep 0.2
+done
 
 #ps
 
