@@ -1,6 +1,11 @@
 const fs = require('fs');
 
 module.exports = {
+    // check waitFor*/expect conditions every 100ms instead of Nightwatch's
+    // default 500ms, so each wait ends soon after the UI is ready
+    // (timeouts are unchanged)
+    waitForConditionPollInterval: 100,
+
     afterEach(browser, done) {
         // Only capture logs if the session is still active
         if (!browser.sessionId) {
