@@ -249,16 +249,17 @@ function hit_control_element(client, element) {
 
 
 function deselect_all(client) {
-    // Perform twice to make sure
+    // Esc twice: the first one may only close a menu or leave a mode
     client
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
                 .sendKeys(client.Keys.ESCAPE)
-                .pause(200)
+                .pause(50)
                 .sendKeys(client.Keys.ESCAPE)
         });
-    client.pause(300);
+    // a selection is drawn as rect.canvas_selection; wait until it is gone
+    client.waitForElementNotPresent('rect.canvas_selection', 2000, "Nothing selected");
 }
 
 function waitForFileBrowserReady(client) {
