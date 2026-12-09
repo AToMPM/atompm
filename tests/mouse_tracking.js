@@ -32,6 +32,16 @@ function track_mouse(client) {
             seleniumFollowerImg.style.top = e.pageY + 'px';
         }, true);
 
+        // log every button event with its target, to logs/<test>_browser.log
+        ['mousedown', 'mouseup', 'click'].forEach(function (type) {
+            window.addEventListener(type, function (e) {
+                var t = e.target;
+                var desc = t ? (t.tagName + (t.id ? '#' + t.id : '')) : 'none';
+                console.log('mouse ' + type + ' button=' + e.button
+                    + ' at (' + e.pageX + ', ' + e.pageY + ') on ' + desc);
+            }, true);
+        });
+
     });
 }
 

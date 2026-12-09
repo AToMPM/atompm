@@ -352,7 +352,15 @@ function save_model(client, folder_name, model_name) {
     client.findElement(save_button, response => {
         save_ele = response.value;
     })
+        .getElementRect(save_button, rect => {
+            console.log("Save button rect: " + JSON.stringify(rect.value)
+                + ", element: " + JSON.stringify(save_ele));
+        })
         .perform(function () {
+            // an unset origin makes WebDriver click at (0, 0) without an error
+            if (!save_ele) {
+                throw new Error("Save button element not found before clicking");
+            }
             const actions = this.actions({ async: false });
             return actions
                 .move({ 'origin': save_ele })
