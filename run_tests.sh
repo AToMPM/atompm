@@ -5,18 +5,23 @@ set -e
 set -o pipefail
 
 # Parse arguments
-#   ./run_tests.sh [--headless] [tests/NN_name.js] [--testcase "Testcase name"]
+#   ./run_tests.sh [--headless] [tests/NN_name.js] [--testcase "Testcase name"] [--repeat N]
 # --testcase runs a single testcase of the given test file (Nightwatch only
 # runs that one; tests log in via user_utils.ensure_logged_in in beforeEach).
+# --repeat runs the test file N times, keeps the logs and screenshots of each
+# failed run under logs/repeat/<test>/run_NN/, and prints a pass/fail table.
 HEADLESS=false
 TEST_FILE=""
 TESTCASE=""
+REPEAT=1
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --headless) HEADLESS=true ;;
         --testcase) TESTCASE="$2"; shift ;;
         --testcase=*) TESTCASE="${1#--testcase=}" ;;
+        --repeat) REPEAT="$2"; shift ;;
+        --repeat=*) REPEAT="${1#--repeat=}" ;;
         *) TEST_FILE="$1" ;;
     esac
     shift
@@ -26,12 +31,62 @@ if [ -n "$TESTCASE" ] && [ -z "$TEST_FILE" ]; then
     echo "--testcase needs a test file, e.g. ./run_tests.sh tests/06_creating_dsl.js --testcase \"Create model\""
     exit 2
 fi
+if ! [[ "$REPEAT" =~ ^[1-9][0-9]*$ ]]; then
+    echo "--repeat needs a positive number, got '$REPEAT'"
+    exit 2
+fi
+if [ "$REPEAT" -gt 1 ] && [ -z "$TEST_FILE" ]; then
+    echo "--repeat needs a test file, e.g. ./run_tests.sh --headless tests/03_model_test.js --repeat 10"
+    exit 2
+fi
 
 # Derive log prefix from test filename
 if [ -n "$TEST_FILE" ]; then
-    logname="$(basename "$TEST_FILE" .js)_"
+    testname="$(basename "$TEST_FILE" .js)"
+    logname="${testname}_"
 else
     logname=""
+fi
+
+if [ "$REPEAT" -gt 1 ]; then
+    run_args=()
+    [ "$HEADLESS" = true ] && run_args+=(--headless)
+    run_args+=("$TEST_FILE")
+    [ -n "$TESTCASE" ] && run_args+=(--testcase "$TESTCASE")
+
+    keepdir="logs/repeat/$testname"
+    rm -rf -- "$keepdir" "$keepdir.start"
+    mkdir -p -- "$keepdir"
+    trap 'echo; echo "Interrupted."; exit 130' INT
+    results=()
+    failures=0
+    for ((i = 1; i <= REPEAT; i++)); do
+        echo "##### Run $i of $REPEAT: $TEST_FILE"
+        start=$SECONDS
+        touch "$keepdir.start"
+        if "$0" "${run_args[@]}"; then
+            result=PASS; kept=""
+        else
+            result="FAIL ($?)"; failures=$((failures + 1))
+            kept="$keepdir/run_$(printf %02d "$i")"
+            mkdir -p -- "$kept"
+            # only files this run wrote
+            find logs -maxdepth 1 -name "${logname}*.log" ! -name "${logname}repeat.log" \
+                -newer "$keepdir.start" -exec cp -t "$kept" -- {} +
+            [ -d "screenshots/$testname" ] && find "screenshots/$testname" -type f \
+                -newer "$keepdir.start" -exec cp -t "$kept" -- {} +
+        fi
+        results+=("$(printf '%4d  %-9s %5ss  %s' "$i" "$result" "$((SECONDS - start))" "$kept")")
+    done
+
+    {
+        echo
+        echo "=== $TEST_FILE${TESTCASE:+ --testcase \"$TESTCASE\"}: $((REPEAT - failures)) of $REPEAT passed"
+        echo " run  result     time  kept logs"
+        printf '%s\n' "${results[@]}"
+    } | tee "logs/${logname}repeat.log"
+    rm -f -- "$keepdir.start"
+    exit $((failures > 0))
 fi
 
 mkdir -p -- "logs"
