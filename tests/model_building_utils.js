@@ -18,7 +18,7 @@ function create_class(client, x, y, i, element_type) {
         return actions
             .move({ 'origin': 'viewport', 'x': x, 'y': y })
             .press(2)
-            .pause(100)
+            .pause(20)
             .release(2);
     });
 
@@ -126,11 +126,11 @@ function move_element(client, from_div, to_div, from_offset, to_offset) {
             return actions
                 .move({ "origin": start, "x": from_offset[0], "y": from_offset[1] })
                 .click(0)
-                .pause(100)
+                .pause(20)
                 .press(0)
-                .pause(100)
+                .pause(20)
                 .move({ "origin": end, "x": to_offset[0], "y": to_offset[1] })
-                .pause(100)
+                .pause(20)
                 .release(0)
 
             //dragAndDrop(start, end);
@@ -292,7 +292,6 @@ function deselect_all(client) {
             const actions = this.actions({ async: false });
             return actions
                 .sendKeys(client.Keys.ESCAPE)
-                .pause(50)
                 .sendKeys(client.Keys.ESCAPE)
         });
     // a selection is drawn as rect.canvas_selection; wait until it is gone
