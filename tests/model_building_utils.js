@@ -362,11 +362,31 @@ function save_model(client, folder_name, model_name) {
                 .move({ 'origin': save_ele })
                 .click();
         })
-        // logged after the click, so the lookup doesn't delay it
+        // logged after the click, so the lookups don't delay it
         .getElementRect(save_button, rect => {
             console.log("Save button rect after click: " + JSON.stringify(rect.value)
                 + ", element clicked: " + JSON.stringify(save_ele));
         })
+        // page state when a click gets lost: what is under the button's
+        // centre, and whether the page could have received the click
+        .execute(function (selector) {
+            const btn = document.querySelector(selector);
+            const r = btn && btn.getBoundingClientRect();
+            const under = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            const desc = e => e ? e.tagName + (e.id ? '#' + e.id : '') : 'none';
+            return {
+                under: desc(under),
+                under_is_button: !!(btn && under && (btn === under || btn.contains(under))),
+                has_focus: document.hasFocus(),
+                visibility: document.visibilityState,
+                ready_state: document.readyState,
+                mouse_logging: !!window.__mouse_logging,
+                url: location.href
+            };
+        }, [save_button], result => {
+            console.log("Page after save click: " + JSON.stringify(result.value));
+        })
+        .saveScreenshot("screenshots/" + client.currentTest.module + "/after_save_click.png")
         .waitForElementPresent("#dialog_btn", 20000, "Save menu opens");
 
     navigate_to_folder(client, folder_name);

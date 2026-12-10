@@ -33,6 +33,8 @@ function track_mouse(client) {
         }, true);
 
         // log every button event with its target, to logs/<test>_browser.log
+        // (the flag lets helpers check the logger is still installed)
+        window.__mouse_logging = true;
         ['mousedown', 'mouseup', 'click'].forEach(function (type) {
             window.addEventListener(type, function (e) {
                 var t = e.target;
