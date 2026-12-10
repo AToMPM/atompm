@@ -595,10 +595,10 @@ module.exports = {
         let verify_btn = "#\\/Toolbars\\/MainMenu\\/MainMenu\\.buttons\\.model\\/validateM";
         let dialog_btn = "#dialog_btn";
 
-        client.waitForElementPresent(verify_btn, 2000, "Find verify button")
-            .click(verify_btn)
-            .waitForElementNotPresent(dialog_btn, 500, "No constraint violation")
-            .pause(2000);
+        client.waitForElementPresent(verify_btn, 2000, "Find verify button");
+        model_building_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+            "Validation reply received");
+        client.waitForElementNotPresent(dialog_btn, 500, "No constraint violation");
 
         let new_x = start_x + 3 * x_diff;
         let class_btn = class_icon + "ClassCIcon";
@@ -609,8 +609,9 @@ module.exports = {
         num_elements++;
         model_building_utils.create_class(client, new_x, start_y + y_diff, num_elements, CClass_type);
 
-        client.click(verify_btn)
-            .waitForElementPresent(dialog_btn, 5000, "Constraint violation")
+        model_building_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+            "Validation reply received");
+        client.waitForElementPresent(dialog_btn, 500, "Constraint violation")
             .click(dialog_btn);
 
         model_building_utils.deselect_all(client);
