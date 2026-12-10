@@ -48,10 +48,17 @@ function create_assoc(client, start_div, end_div, relation_div, offset, offset2)
     }
 
     let start, end;
+    // every node and link icon has an id ending in .instance; a new link
+    // adds exactly one, so its appearance shows the server's reply was drawn
+    const icon_ids = () => Array.from(document.querySelectorAll('[id$=".instance"]'), e => e.id);
+    let ids_before = [];
 
-    client.findElement(start_div, response => {
-        start = response.value;
+    client.execute(icon_ids, [], response => {
+        ids_before = response.value;
     })
+        .findElement(start_div, response => {
+            start = response.value;
+        })
         .findElement(end_div, response => {
             end = response.value;
         })
@@ -76,13 +83,24 @@ function create_assoc(client, start_div, end_div, relation_div, offset, offset2)
                     .click(relation_div)
                     .waitForElementPresent("#dialog_btn", 3000, "Assoc menu opens")
                     .click("#dialog_btn")
-                    .pause(300)
                     .waitForElementNotPresent("#dialog_btn", 3000, "Assoc menu closes");
             }
         });
-    this.deselect_all(client);
-    client.pause(300);
 
+    let new_ids = [];
+    client.waitUntil(async function () {
+        const ids = await new Promise(resolve =>
+            client.execute(icon_ids, [], response => resolve(response.value)));
+        new_ids = Array.isArray(ids) ? ids.filter(id => !ids_before.includes(id)) : [];
+        return new_ids.length > 0;
+    }, 3000, 100, "Link not created: " + start_div + " -> " + end_div)
+        .perform(function () {
+            console.log("create_assoc: new " + JSON.stringify(new_ids)
+                + ", from " + start_div + " to " + end_div);
+            client.assert.ok(new_ids.length == 1, "Link created: " + new_ids.join(", "));
+        });
+
+    this.deselect_all(client);
 }
 
 function move_element(client, from_div, to_div, from_offset, to_offset) {
