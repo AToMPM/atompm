@@ -52,11 +52,13 @@ async function login(client, username, pass) {
     username = username ? username : 'testuser';
     pass = pass ? pass : 'test';
 
-    client.updateValue("#input_username", username);
-    client.updateValue("#input_password", pass);
-    client.click("#login_button");
+    await client.waitForElementVisible('#div_login', 10000, "Login screen shown (fresh browser?)");
+    await client.updateValue("#input_username", username);
+    await client.updateValue("#input_password", pass);
+    await client.click("#login_button");
 
-    client.pause(500);
+    const error_text = await wait_for_login_reply(client, '#div_login_error', 10000);
+    client.assert.strictEqual(error_text, '', "Login accepted");
 
     client.getTitle(function (title) {
         this.assert.ok(title.includes("AToMPM - [Unnamed]"), "AToMPM is opened - '" + title + "'");

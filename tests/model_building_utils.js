@@ -299,6 +299,21 @@ function deselect_all(client) {
     client.waitForElementNotPresent('rect.canvas_selection', 2000, "Nothing selected");
 }
 
+// Wait until the page has opened a prompt() dialog.
+function wait_for_prompt(client, msg) {
+    client.waitUntil(async function () {
+        return await new Promise(resolve =>
+            client.getAlertText(response => resolve(response.status === 0)));
+    }, 3000, 50, "No prompt: " + msg);
+}
+
+// Wait until a toolbar button can be clicked: visible, with no dialog over the page.
+function wait_for_toolbar_button(client, button, name) {
+    client.waitForElementPresent(button, 2000, "Looking for " + name + " button")
+        .waitForElementVisible(button, 2000, name + " button visible")
+        .waitForElementNotVisible("#div_dim_bg", 2000, "No dialog over the page");
+}
+
 function waitForFileBrowserReady(client) {
     client.waitForElementPresent('#div_fileb-contents[data-loading="false"]', 10000, "File browser content finished loading");
 }
@@ -324,12 +339,10 @@ function navigate_to_folder(client, folder_name) {
         client.elements('css selector', folder_name_div, function (result) {
             // folder not created, so create it
             if (!result.value || result.value.length === 0) {
-                client.click(new_folder_selector)
-                    .pause(1000)
-                    .setAlertText(f)
-                    .pause(500)
-                    .acceptAlert()
-                    .pause(500);
+                client.click(new_folder_selector);
+                wait_for_prompt(client, "new folder name");
+                client.setAlertText(f)
+                    .acceptAlert();
             }
 
             client.waitForElementPresent(folder_name_div, 2000, "Find folder: " + folder_name_div)
@@ -338,18 +351,14 @@ function navigate_to_folder(client, folder_name) {
         });
 
     }
-
-    client.pause(300);
-
 }
 
 function load_model(client, folder_name, model_name) {
 
     let load_button = "#\\2f Toolbars\\2f MainMenu\\2f MainMenu\\2e buttons\\2e model\\2f loadModel";
 
-    client.waitForElementPresent(load_button, 2000, "Looking for load button")
-        .pause(1000)
-        .click(load_button)
+    wait_for_toolbar_button(client, load_button, "load");
+    client.click(load_button)
         .waitForElementPresent("#dialog_btn", 5000, "Load menu opens");
 
     navigate_to_folder(client, folder_name);
@@ -426,17 +435,16 @@ function save_model(client, folder_name, model_name) {
             client.click(new_file_text)
                 .clearValue(new_file_text)
                 .setValue(new_file_text, '\u0008') // Send a backspace
-                .setValue(new_file_text, model_name);
-
-            client.assert.ok(true, "Saving model with name: '" + model_name + "'");
+                .setValue(new_file_text, model_name)
+                .expect.element(new_file_text).text.to.equal(model_name).before(2000);
         } else {
-            client.click(model_selector);
+            client.click(model_selector)
+                .waitForElementPresent(".fileb_icon_selected > " + model_selector, 2000,
+                    "File selected: " + model_name);
         }
 
         client.waitForElementPresent("#dialog_btn", 2000, "Looking for close")
-            .pause(200)
             .click("#dialog_btn")
-            .pause(200)
             .waitForElementNotPresent("#dialog_btn", 2000, "Save menu closes");
 
     }
@@ -446,9 +454,8 @@ function save_model(client, folder_name, model_name) {
 function rename_model(client, folder_name, old_filename, new_filename) {
     let load_button = "#\\2f Toolbars\\2f MainMenu\\2f MainMenu\\2e buttons\\2e model\\2f loadModel";
 
-    client.waitForElementPresent(load_button, 2000, "Looking for load button")
-        .pause(1000)
-        .click(load_button)
+    wait_for_toolbar_button(client, load_button, "load");
+    client.click(load_button)
         .waitForElementPresent("#dialog_btn", 5000, "Load menu opens");
 
     navigate_to_folder(client, folder_name);
@@ -462,18 +469,17 @@ function rename_model(client, folder_name, old_filename, new_filename) {
             client.click(model_selector);
         }
 
-        client.click(rename_file_text)
-            .pause(1000)
-            .setAlertText(new_filename)
-            .pause(500)
-            .acceptAlert();
-
-        client.assert.ok(true, "Renaming model to name: '" + new_filename + "'");
+        client.click(rename_file_text);
+        wait_for_prompt(client, "new file name");
+        client.setAlertText(new_filename)
+            .acceptAlert()
+            // the list is redrawn once the server has renamed the file
+            .waitForElementNotPresent(model_selector, 5000, "Old file gone: " + old_filename)
+            .waitForElementPresent("#" + fix_selector(new_filename), 2000,
+                "Renamed model to: " + new_filename);
 
         client.waitForElementPresent("#dialog_cancel_btn", 2000, "Looking for close")
-            .pause(200)
             .click("#dialog_cancel_btn")
-            .pause(200)
             .waitForElementNotPresent("#dialog_cancel_btn", 2000, "Load menu closes");
 
     }
@@ -574,10 +580,8 @@ function compile_model(client, compile_type, folder_name, model_name) {
         button = "#\\2f Toolbars\\2f TransformationController\\2f TransformationController\\2e buttons\\2e model\\2f load";
     }
 
-    client.waitForElementPresent(button, 2000, "Looking for " + button_name + " button")
-        .waitForElementVisible(button, 2000, button_name + " button visible")
-        .waitForElementNotVisible("#div_dim_bg", 2000, "No dialog over the page")
-        .click(button)
+    wait_for_toolbar_button(client, button, button_name);
+    client.click(button)
         .waitForElementPresent("#dialog_btn", 5000, button_name + " menu opens");
 
     navigate_to_folder(client, folder_name);
@@ -623,8 +627,6 @@ function scroll_geometry_element(client, element, scrollAmount, scrollTimes) {
             element.get(0).onwheel(scrollAmount);
         }
     }, [element, scrollAmount, scrollTimes]);
-
-    client.pause(300);
 }
 
 
