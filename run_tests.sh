@@ -34,22 +34,58 @@ else
     logname=""
 fi
 
-# Enable verbose if the last run failed or if VERBOSE env var is set
-VERBOSE_FLAG=""
-# FAIL_MARKER="tests/.last_test_failed"
-# if [ -f "$FAIL_MARKER" ] || [ "$VERBOSE" = "true" ]; then
-#     VERBOSE_FLAG="--verbose"
-#     if [ -f "$FAIL_MARKER" ]; then
-#         echo "Previous run failed — enabling verbose output."
-#     fi
-# fi
-
 mkdir -p -- "logs"
 mkdir -p -- "screenshots"
+nwlog="./logs/${logname}nightwatch.log"
+
+# Nightwatch starts chromedriver on this port but can leave it running, and a
+# leftover chromedriver makes the next run's POST /session fail (ECONNRESET).
+# Snap's chromedriver can't be killed, so ask it to shut down instead.
+CHROMEDRIVER_PORT=4444
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+stop_chromedriver() {
+    port_busy "$CHROMEDRIVER_PORT" || return 0
+    curl -s -o /dev/null -m 5 "http://localhost:$CHROMEDRIVER_PORT/shutdown" || true
+    for _ in $(seq 25); do
+        port_busy "$CHROMEDRIVER_PORT" || return 0
+        sleep 0.2
+    done
+    return 1
+}
+cleanup() {
+    [ -n "${serverpid:-}" ] && kill "$serverpid" 2>/dev/null
+    [ -n "${mtpid:-}" ] && kill "$mtpid" 2>/dev/null
+    stop_chromedriver || echo "Warning: port $CHROMEDRIVER_PORT is still in use after the run."
+}
+
+# Run header, at the top of the Nightwatch log
+chromedriver_bin="${CHROMEDRIVER_PATH:-$(node -p "require('chromedriver').path" 2>/dev/null)}"
+chrome_bin="${CHROME_PATH:-$(command -v google-chrome chromium chromium-browser 2>/dev/null | head -1)}"
+{
+    echo "=== run_tests.sh $(date -Is)"
+    echo "commit:       $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet HEAD 2>/dev/null || echo ' (uncommitted changes)')"
+    echo "chromedriver: $("$chromedriver_bin" --version 2>/dev/null || echo "not found ($chromedriver_bin)")"
+    echo "chrome:       $("$chrome_bin" --version 2>/dev/null || echo "not found ($chrome_bin)")"
+    echo "testuser:     $([ -d users/testuser ] && echo exists || echo missing)"
+    if port_busy "$CHROMEDRIVER_PORT"; then
+        echo "port $CHROMEDRIVER_PORT:    busy before the run: $(ss -ltnpH "sport = :$CHROMEDRIVER_PORT" 2>/dev/null | grep -o 'users:.*' | head -1)"
+    else
+        echo "port $CHROMEDRIVER_PORT:    free"
+    fi
+    echo "==="
+} | tee "$nwlog"
+
 # Process cleanup
 echo "Cleaning up any past AToMPM processes..."
 pkill -f "node httpwsd.js" || true
 pkill -f "python3 mt/main.py" || true
+if ! stop_chromedriver; then
+    echo "Port $CHROMEDRIVER_PORT is still in use and did not shut down:"
+    ss -ltnp "sport = :$CHROMEDRIVER_PORT" 2>/dev/null || true
+    echo "Stop that process, then run the tests again."
+    exit 1
+fi
+trap cleanup EXIT
 
 #run server
 echo "Starting server..."
@@ -112,28 +148,12 @@ if [ "$HEADLESS" = true ]; then
     NW_CMD+=(-e run_headless)
 fi
 
-if [ -n "$VERBOSE_FLAG" ]; then
-    NW_CMD+=("$VERBOSE_FLAG")
-fi
-
 if [ -n "$TESTCASE" ]; then
     NW_CMD+=(--test "$TEST_FILE" --testcase "$TESTCASE")
 elif [ -n "$TEST_FILE" ]; then
     NW_CMD+=("$TEST_FILE")
 fi
 
-# Run tests and track result
-#rm -f "$FAIL_MARKER"
-if "${NW_CMD[@]}" 2>&1 | tee "./logs/${logname}nightwatch.log"; then
-    echo "Stopping server and mt script..."
-    kill "$serverpid"
-    kill "$mtpid"
-    echo "Finished!"
-else
-    TEST_EXIT=$?
-    #touch "$FAIL_MARKER"
-    echo "Stopping server and mt script..."
-    kill "$serverpid" 2>/dev/null || true
-    kill "$mtpid" 2>/dev/null || true
-    exit $TEST_EXIT
-fi
+# Run tests; the EXIT trap stops the server, mt script and chromedriver
+"${NW_CMD[@]}" 2>&1 | tee -a "$nwlog"
+echo "Finished!"
