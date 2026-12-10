@@ -161,9 +161,19 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
             const actions = this.actions({ async: false });
             return actions
                 .move({ 'origin': ele, "x": offset[0], "y": offset[1] })
-                .click()
-                .pause(300)
-                .sendKeys(client.Keys.INSERT);
+                .click();
+        })
+        // logged after the click, so the lookup doesn't delay it; compare
+        // with the mousedown target in logs/<test>_browser.log
+        .getElementRect(element_div, rect => {
+            console.log("set_attribs clicked " + element_div + " at offset "
+                + JSON.stringify(offset) + ", rect " + JSON.stringify(rect.value));
+        })
+        // Insert only opens the editor when something is selected
+        .waitForElementPresent('rect.canvas_selection', 2000, "Element selected: " + element_div)
+        .perform(function () {
+            const actions = this.actions({ async: false });
+            return actions.sendKeys(client.Keys.INSERT);
         })
         .waitForElementPresent("#dialog_btn", 5000, "Editing menu opens")
         .perform((function (attrs) {
