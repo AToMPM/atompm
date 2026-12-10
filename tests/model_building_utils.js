@@ -41,7 +41,7 @@ function create_classes(client, x_coords, y_coords, curr_num_elements, element_t
 
 function create_assoc(client, start_div, end_div, relation_div, offset, offset2) {
 
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "create_assoc");
 
     if (offset2 == undefined) {
         offset2 = offset;
@@ -105,7 +105,7 @@ function create_assoc(client, start_div, end_div, relation_div, offset, offset2)
 
 function move_element(client, from_div, to_div, from_offset, to_offset) {
 
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "move_element");
 
     // remember where the element is, to check below that the drag moved it
     let before;
@@ -168,7 +168,7 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
         offset = [0, 0];
     }
 
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "set_attribs");
     let ele;
 
     client.waitForElementPresent(element_div, 2000, "Find element for attrib set: " + element_div)
@@ -235,7 +235,7 @@ function move_to_element_ratio(client, element, x_ratio, y_ratio) {
 }
 
 function delete_element(client, element) {
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "delete_element");
 
     let ele;
     client.findElement(element, response => {
@@ -311,6 +311,17 @@ function wait_for_toolbar_button(client, button, name) {
     client.waitForElementPresent(button, 2000, "Looking for " + name + " button")
         .waitForElementVisible(button, 2000, name + " button visible")
         .waitForElementNotVisible("#div_dim_bg", 2000, "No dialog over the page");
+}
+
+// Helpers end with deselect_all, so usually nothing is selected when the
+// next one starts: then skip the Esc presses. Otherwise log it and deselect.
+function ensure_nothing_selected(client, helper) {
+    client.elements('css selector', 'rect.canvas_selection', function (result) {
+        if (result.value && result.value.length > 0) {
+            console.log(helper + ": selection left over, deselecting");
+            deselect_all(client);
+        }
+    });
 }
 
 function waitForFileBrowserReady(client) {
