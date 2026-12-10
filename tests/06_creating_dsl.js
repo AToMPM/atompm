@@ -191,7 +191,6 @@ module.exports = {
 
 
         //SET ASSOCS
-        client.pause(100);
 
         // for debugging
         let skip_assocs = false;
@@ -249,8 +248,6 @@ module.exports = {
                     model_building_utils.set_attribs(client, 0, attrs, to_ele, undefined, attrib_offset);
                 }
 
-                client.pause(300);
-
                 let assoc_relation = "#div_dialog_0 > select > option:nth-child(1)";
                 //tiny offset to not hit other arrows
                 let offset = [3 * assoc[0], 5 * assoc[1]];
@@ -302,8 +299,6 @@ module.exports = {
         //COMPILE TO ASMM
         let metamodel_name = "autotest.metamodel";
         model_building_utils.compile_model(client, "AS", folder_name, metamodel_name);
-
-        client.pause(300);
     },
 
 
@@ -401,8 +396,6 @@ module.exports = {
 
             //inner link counts as an element
             num_elements++;
-
-            client.pause(200);
         }
 
         // BUILD LINKS
@@ -441,8 +434,6 @@ module.exports = {
         model_building_utils.save_model(client, folder_name, "autotestCS.model");
 
         model_building_utils.compile_model(client, "CS", folder_name, "autotest.defaultIcons.metamodel");
-
-        client.pause(300);
     },
 
     'Create model': function (client) {
@@ -564,7 +555,8 @@ module.exports = {
         model_building_utils.scroll_geometry_element(client, resizeH_btn_div, -120, 4);
         model_building_utils.scroll_geometry_element(client, resizeW_btn_div, -120, 4);
         model_building_utils.scroll_geometry_element(client, rotate_btn_div, 120, 8);
-        client.click(ok_btn_div).pause(500);
+        client.click(ok_btn_div)
+            .waitForElementNotVisible(ok_btn_div, 2000, "Geometry controls closed");
 
         model_building_utils.deselect_all(client);
 
@@ -595,22 +587,23 @@ module.exports = {
         let verify_btn = "#\\/Toolbars\\/MainMenu\\/MainMenu\\.buttons\\.model\\/validateM";
         let dialog_btn = "#dialog_btn";
 
-        client.waitForElementPresent(verify_btn, 2000, "Find verify button")
-            .click(verify_btn)
-            .waitForElementNotPresent(dialog_btn, 500, "No constraint violation")
-            .pause(2000);
+        client.waitForElementPresent(verify_btn, 2000, "Find verify button");
+        model_building_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+            "Validation reply received");
+        client.waitForElementNotPresent(dialog_btn, 500, "No constraint violation");
 
         let new_x = start_x + 3 * x_diff;
         let class_btn = class_icon + "ClassCIcon";
         let CClass_type = "#\\/autotest\\/autotest\\.defaultIcons\\/ClassCIcon\\/";
-        client.click(class_btn).pause(100);
+        client.click(class_btn);
 
         model_building_utils.create_class(client, new_x, start_y, num_elements, CClass_type);
         num_elements++;
         model_building_utils.create_class(client, new_x, start_y + y_diff, num_elements, CClass_type);
 
-        client.click(verify_btn)
-            .waitForElementPresent(dialog_btn, 5000, "Constraint violation")
+        model_building_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+            "Validation reply received");
+        client.waitForElementPresent(dialog_btn, 500, "Constraint violation")
             .click(dialog_btn);
 
         model_building_utils.deselect_all(client);
@@ -619,8 +612,6 @@ module.exports = {
         // SAVE INSTANCE MODEL
         let folder_name = "autotest";
         model_building_utils.save_model(client, folder_name, "autotest_instance.model");
-
-        client.pause(300);
 
 
     },

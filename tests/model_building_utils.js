@@ -18,7 +18,7 @@ function create_class(client, x, y, i, element_type) {
         return actions
             .move({ 'origin': 'viewport', 'x': x, 'y': y })
             .press(2)
-            .pause(100)
+            .pause(20)
             .release(2);
     });
 
@@ -41,17 +41,24 @@ function create_classes(client, x_coords, y_coords, curr_num_elements, element_t
 
 function create_assoc(client, start_div, end_div, relation_div, offset, offset2) {
 
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "create_assoc");
 
     if (offset2 == undefined) {
         offset2 = offset;
     }
 
     let start, end;
+    // every node and link icon has an id ending in .instance; a new link
+    // adds exactly one, so its appearance shows the server's reply was drawn
+    const icon_ids = () => Array.from(document.querySelectorAll('[id$=".instance"]'), e => e.id);
+    let ids_before = [];
 
-    client.findElement(start_div, response => {
-        start = response.value;
+    client.execute(icon_ids, [], response => {
+        ids_before = response.value;
     })
+        .findElement(start_div, response => {
+            start = response.value;
+        })
         .findElement(end_div, response => {
             end = response.value;
         })
@@ -76,18 +83,29 @@ function create_assoc(client, start_div, end_div, relation_div, offset, offset2)
                     .click(relation_div)
                     .waitForElementPresent("#dialog_btn", 3000, "Assoc menu opens")
                     .click("#dialog_btn")
-                    .pause(300)
                     .waitForElementNotPresent("#dialog_btn", 3000, "Assoc menu closes");
             }
         });
-    this.deselect_all(client);
-    client.pause(300);
 
+    let new_ids = [];
+    client.waitUntil(async function () {
+        const ids = await new Promise(resolve =>
+            client.execute(icon_ids, [], response => resolve(response.value)));
+        new_ids = Array.isArray(ids) ? ids.filter(id => !ids_before.includes(id)) : [];
+        return new_ids.length > 0;
+    }, 3000, 100, "Link not created: " + start_div + " -> " + end_div)
+        .perform(function () {
+            console.log("create_assoc: new " + JSON.stringify(new_ids)
+                + ", from " + start_div + " to " + end_div);
+            client.assert.ok(new_ids.length == 1, "Link created: " + new_ids.join(", "));
+        });
+
+    this.deselect_all(client);
 }
 
 function move_element(client, from_div, to_div, from_offset, to_offset) {
 
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "move_element");
 
     // remember where the element is, to check below that the drag moved it
     let before;
@@ -108,11 +126,11 @@ function move_element(client, from_div, to_div, from_offset, to_offset) {
             return actions
                 .move({ "origin": start, "x": from_offset[0], "y": from_offset[1] })
                 .click(0)
-                .pause(100)
+                .pause(20)
                 .press(0)
-                .pause(100)
+                .pause(20)
                 .move({ "origin": end, "x": to_offset[0], "y": to_offset[1] })
-                .pause(100)
+                .pause(20)
                 .release(0)
 
             //dragAndDrop(start, end);
@@ -150,7 +168,7 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
         offset = [0, 0];
     }
 
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "set_attribs");
     let ele;
 
     client.waitForElementPresent(element_div, 2000, "Find element for attrib set: " + element_div)
@@ -161,9 +179,19 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
             const actions = this.actions({ async: false });
             return actions
                 .move({ 'origin': ele, "x": offset[0], "y": offset[1] })
-                .click()
-                .pause(300)
-                .sendKeys(client.Keys.INSERT);
+                .click();
+        })
+        // logged after the click, so the lookup doesn't delay it; compare
+        // with the mousedown target in logs/<test>_browser.log
+        .getElementRect(element_div, rect => {
+            console.log("set_attribs clicked " + element_div + " at offset "
+                + JSON.stringify(offset) + ", rect " + JSON.stringify(rect.value));
+        })
+        // Insert only opens the editor when something is selected
+        .waitForElementPresent('rect.canvas_selection', 2000, "Element selected: " + element_div)
+        .perform(function () {
+            const actions = this.actions({ async: false });
+            return actions.sendKeys(client.Keys.INSERT);
         })
         .waitForElementPresent("#dialog_btn", 5000, "Editing menu opens")
         .perform((function (attrs) {
@@ -207,7 +235,7 @@ function move_to_element_ratio(client, element, x_ratio, y_ratio) {
 }
 
 function delete_element(client, element) {
-    this.deselect_all(client);
+    ensure_nothing_selected(client, "delete_element");
 
     let ele;
     client.findElement(element, response => {
@@ -264,11 +292,36 @@ function deselect_all(client) {
             const actions = this.actions({ async: false });
             return actions
                 .sendKeys(client.Keys.ESCAPE)
-                .pause(50)
                 .sendKeys(client.Keys.ESCAPE)
         });
     // a selection is drawn as rect.canvas_selection; wait until it is gone
     client.waitForElementNotPresent('rect.canvas_selection', 2000, "Nothing selected");
+}
+
+// Wait until the page has opened a prompt() dialog.
+function wait_for_prompt(client, msg) {
+    client.waitUntil(async function () {
+        return await new Promise(resolve =>
+            client.getAlertText(response => resolve(response.status === 0)));
+    }, 3000, 50, "No prompt: " + msg);
+}
+
+// Wait until a toolbar button can be clicked: visible, with no dialog over the page.
+function wait_for_toolbar_button(client, button, name) {
+    client.waitForElementPresent(button, 2000, "Looking for " + name + " button")
+        .waitForElementVisible(button, 2000, name + " button visible")
+        .waitForElementNotVisible("#div_dim_bg", 2000, "No dialog over the page");
+}
+
+// Helpers end with deselect_all, so usually nothing is selected when the
+// next one starts: then skip the Esc presses. Otherwise log it and deselect.
+function ensure_nothing_selected(client, helper) {
+    client.elements('css selector', 'rect.canvas_selection', function (result) {
+        if (result.value && result.value.length > 0) {
+            console.log(helper + ": selection left over, deselecting");
+            deselect_all(client);
+        }
+    });
 }
 
 function waitForFileBrowserReady(client) {
@@ -296,12 +349,10 @@ function navigate_to_folder(client, folder_name) {
         client.elements('css selector', folder_name_div, function (result) {
             // folder not created, so create it
             if (!result.value || result.value.length === 0) {
-                client.click(new_folder_selector)
-                    .pause(1000)
-                    .setAlertText(f)
-                    .pause(500)
-                    .acceptAlert()
-                    .pause(500);
+                client.click(new_folder_selector);
+                wait_for_prompt(client, "new folder name");
+                client.setAlertText(f)
+                    .acceptAlert();
             }
 
             client.waitForElementPresent(folder_name_div, 2000, "Find folder: " + folder_name_div)
@@ -310,18 +361,14 @@ function navigate_to_folder(client, folder_name) {
         });
 
     }
-
-    client.pause(300);
-
 }
 
 function load_model(client, folder_name, model_name) {
 
     let load_button = "#\\2f Toolbars\\2f MainMenu\\2f MainMenu\\2e buttons\\2e model\\2f loadModel";
 
-    client.waitForElementPresent(load_button, 2000, "Looking for load button")
-        .pause(1000)
-        .click(load_button)
+    wait_for_toolbar_button(client, load_button, "load");
+    client.click(load_button)
         .waitForElementPresent("#dialog_btn", 5000, "Load menu opens");
 
     navigate_to_folder(client, folder_name);
@@ -398,17 +445,16 @@ function save_model(client, folder_name, model_name) {
             client.click(new_file_text)
                 .clearValue(new_file_text)
                 .setValue(new_file_text, '\u0008') // Send a backspace
-                .setValue(new_file_text, model_name);
-
-            client.assert.ok(true, "Saving model with name: '" + model_name + "'");
+                .setValue(new_file_text, model_name)
+                .expect.element(new_file_text).text.to.equal(model_name).before(2000);
         } else {
-            client.click(model_selector);
+            client.click(model_selector)
+                .waitForElementPresent(".fileb_icon_selected > " + model_selector, 2000,
+                    "File selected: " + model_name);
         }
 
         client.waitForElementPresent("#dialog_btn", 2000, "Looking for close")
-            .pause(200)
             .click("#dialog_btn")
-            .pause(200)
             .waitForElementNotPresent("#dialog_btn", 2000, "Save menu closes");
 
     }
@@ -418,9 +464,8 @@ function save_model(client, folder_name, model_name) {
 function rename_model(client, folder_name, old_filename, new_filename) {
     let load_button = "#\\2f Toolbars\\2f MainMenu\\2f MainMenu\\2e buttons\\2e model\\2f loadModel";
 
-    client.waitForElementPresent(load_button, 2000, "Looking for load button")
-        .pause(1000)
-        .click(load_button)
+    wait_for_toolbar_button(client, load_button, "load");
+    client.click(load_button)
         .waitForElementPresent("#dialog_btn", 5000, "Load menu opens");
 
     navigate_to_folder(client, folder_name);
@@ -434,18 +479,17 @@ function rename_model(client, folder_name, old_filename, new_filename) {
             client.click(model_selector);
         }
 
-        client.click(rename_file_text)
-            .pause(1000)
-            .setAlertText(new_filename)
-            .pause(500)
-            .acceptAlert();
-
-        client.assert.ok(true, "Renaming model to name: '" + new_filename + "'");
+        client.click(rename_file_text);
+        wait_for_prompt(client, "new file name");
+        client.setAlertText(new_filename)
+            .acceptAlert()
+            // the list is redrawn once the server has renamed the file
+            .waitForElementNotPresent(model_selector, 5000, "Old file gone: " + old_filename)
+            .waitForElementPresent("#" + fix_selector(new_filename), 2000,
+                "Renamed model to: " + new_filename);
 
         client.waitForElementPresent("#dialog_cancel_btn", 2000, "Looking for close")
-            .pause(200)
             .click("#dialog_cancel_btn")
-            .pause(200)
             .waitForElementNotPresent("#dialog_cancel_btn", 2000, "Load menu closes");
 
     }
@@ -546,9 +590,8 @@ function compile_model(client, compile_type, folder_name, model_name) {
         button = "#\\2f Toolbars\\2f TransformationController\\2f TransformationController\\2e buttons\\2e model\\2f load";
     }
 
-    client.waitForElementPresent(button, 2000, "Looking for " + button_name + " button")
-        .pause(1000)
-        .click(button)
+    wait_for_toolbar_button(client, button, button_name);
+    client.click(button)
         .waitForElementPresent("#dialog_btn", 5000, button_name + " menu opens");
 
     navigate_to_folder(client, folder_name);
@@ -565,19 +608,18 @@ function compile_model(client, compile_type, folder_name, model_name) {
             }
 
             client.click(new_file_text)
-                .pause(200)
                 .clearValue(new_file_text)
-                .pause(200)
                 .setValue(new_file_text, '\u0008') // Send a backspace
                 .setValue(new_file_text, '\u0008') // Send a backspace
                 .setValue(new_file_text, model_name)
-                .pause(200)
-                .click("#dialog_btn");
+                .expect.element(new_file_text).text.to.equal(model_name).before(2000);
         } else {
+            // the file's icon is marked selected once the click is handled
             client.click(model_div)
-                .pause(200)
-                .click("#dialog_btn");
+                .waitForElementPresent(".fileb_icon_selected > " + model_div, 2000,
+                    "File selected: " + model_name);
         }
+        client.click("#dialog_btn");
 
         client.waitForElementNotPresent("#dialog_btn", 2000, button_name + " menu closes");
     }
@@ -595,10 +637,30 @@ function scroll_geometry_element(client, element, scrollAmount, scrollTimes) {
             element.get(0).onwheel(scrollAmount);
         }
     }, [element, scrollAmount, scrollTimes]);
-
-    client.pause(300);
 }
 
+
+// Click a button that sends a request with no visible reply on success,
+// and wait until the browser has received the reply to a request whose
+// URL contains `path`. Uses the browser's resource timing list; it is
+// cleared first so an older reply can't match and the list can't be full.
+function click_and_wait_for_reply(client, button, path, timeout, msg) {
+    let reply;
+    client.execute(function () { performance.clearResourceTimings(); }, [])
+        .click(button)
+        .waitUntil(async function () {
+            reply = await new Promise(resolve => client.execute(function (path) {
+                const e = performance.getEntriesByType('resource')
+                    .find(e => e.name.includes(path) && e.responseEnd > 0);
+                return e ? {status: e.responseStatus, ms: Math.round(e.duration)} : null;
+            }, [path], response => resolve(response.value)));
+            return !!reply;
+        }, timeout, 50, "No reply to " + path + " after clicking " + button)
+        .perform(function () {
+            console.log("reply to " + path + ": " + JSON.stringify(reply));
+            client.assert.ok(true, msg);
+        });
+}
 
 module.exports = {
     create_class,
@@ -617,5 +679,6 @@ module.exports = {
     load_transformation,
     scroll_geometry_element,
     move_element,
-    hit_control_element
+    hit_control_element,
+    click_and_wait_for_reply
 };
