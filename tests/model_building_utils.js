@@ -575,7 +575,8 @@ function compile_model(client, compile_type, folder_name, model_name) {
     }
 
     client.waitForElementPresent(button, 2000, "Looking for " + button_name + " button")
-        .pause(1000)
+        .waitForElementVisible(button, 2000, button_name + " button visible")
+        .waitForElementNotVisible("#div_dim_bg", 2000, "No dialog over the page")
         .click(button)
         .waitForElementPresent("#dialog_btn", 5000, button_name + " menu opens");
 
@@ -593,19 +594,18 @@ function compile_model(client, compile_type, folder_name, model_name) {
             }
 
             client.click(new_file_text)
-                .pause(200)
                 .clearValue(new_file_text)
-                .pause(200)
                 .setValue(new_file_text, '\u0008') // Send a backspace
                 .setValue(new_file_text, '\u0008') // Send a backspace
                 .setValue(new_file_text, model_name)
-                .pause(200)
-                .click("#dialog_btn");
+                .expect.element(new_file_text).text.to.equal(model_name).before(2000);
         } else {
+            // the file's icon is marked selected once the click is handled
             client.click(model_div)
-                .pause(200)
-                .click("#dialog_btn");
+                .waitForElementPresent(".fileb_icon_selected > " + model_div, 2000,
+                    "File selected: " + model_name);
         }
+        client.click("#dialog_btn");
 
         client.waitForElementNotPresent("#dialog_btn", 2000, button_name + " menu closes");
     }
