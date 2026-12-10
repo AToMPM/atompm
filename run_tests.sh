@@ -76,13 +76,17 @@ if [ "$REPEAT" -gt 1 ]; then
             [ -d "screenshots/$testname" ] && find "screenshots/$testname" -type f \
                 -newer "$keepdir.start" -exec cp -t "$kept" -- {} +
         fi
-        results+=("$(printf '%4d  %-9s %5ss  %s' "$i" "$result" "$((SECONDS - start))" "$kept")")
+        error=""
+        if [ -n "$kept" ]; then
+            error=$(sed -n 's/^error: *//p' "logs/${logname}summary.log")
+        fi
+        results+=("$(printf '%4d  %-9s %5ss  %s' "$i" "$result" "$((SECONDS - start))" "$kept")${error:+  $error}")
     done
 
     {
         echo
         echo "=== $TEST_FILE${TESTCASE:+ --testcase \"$TESTCASE\"}: $((REPEAT - failures)) of $REPEAT passed"
-        echo " run  result     time  kept logs"
+        echo " run  result     time  kept logs, error"
         printf '%s\n' "${results[@]}"
     } | tee "logs/${logname}repeat.log"
     rm -f -- "$keepdir.start"
@@ -107,11 +111,66 @@ stop_chromedriver() {
     done
     return 1
 }
+
+# Short summary at the end of a test file's run, so it fits in `tail`:
+# result, first failure, screenshots, browser console and server errors.
+summarize() {
+    local status=$1 f n
+    echo
+    echo "=== Summary: $TEST_FILE${TESTCASE:+ --testcase \"$TESTCASE\"}"
+    if [ "$status" -eq 0 ]; then
+        echo "result:      PASSED"
+    else
+        echo "result:      FAILED (exit $status)"
+        # first ✖ in Nightwatch's output, and the "Error location:" after it
+        sed 's/\x1b\[[0-9;]*m//g' "$nwlog" | awk '
+            /✖/ && !found {
+                found = 1
+                msg = $0; sub(/^.*✖[[:space:]]*/, "", msg)
+                if (msg ~ /^[A-Za-z]*Error$/ || msg == "") {
+                    while ((getline line) > 0 && line ~ /^[[:space:]]*$/) {}
+                    sub(/^[[:space:]]+/, "", line); msg = msg ": " line
+                }
+                print "error:       " msg
+                next
+            }
+            found && /Error location:/ {
+                getline line; sub(/^[[:space:]]+/, "", line); print "at:          " line; exit
+            }
+            END { if (!found) print "error:       no assertion failure found; see the output above" }'
+    fi
+
+    if [ -d "screenshots/$testname" ]; then
+        find "screenshots/$testname" -type f -newer "$runstart" | sed 's/^/screenshot:  /'
+    fi
+
+    f="logs/${logname}browser.log"
+    if [ -f "$f" ] && [ "$f" -nt "$runstart" ]; then
+        n=$(grep -c '\[SEVERE\]' "$f" || true)
+        printf '%-13s%s console error(s) (%s)\n' "browser:" "$n" "$f"
+        grep '\[SEVERE\]' "$f" | cut -d' ' -f3- | cut -c1-240 | sort | uniq -c | sort -rn | head -3 | sed 's/^ */  /' || true
+    fi
+    for f in "logs/${logname}node.log" "logs/${logname}python.log"; do
+        [ -f "$f" ] || continue
+        n=$(grep -ciE 'error|exception|traceback' "$f" || true)
+        printf '%-13s%s error line(s) (%s)\n' "$(basename "$f" .log | sed "s/^$logname//"):" "$n" "$f"
+        grep -iE 'error|exception|traceback' "$f" | cut -c1-240 | head -3 | sed 's/^/  /' || true
+    done
+    echo "==="
+}
+
 cleanup() {
+    local status=$?
     [ -n "${serverpid:-}" ] && kill "$serverpid" 2>/dev/null
     [ -n "${mtpid:-}" ] && kill "$mtpid" 2>/dev/null
     stop_chromedriver || echo "Warning: port $CHROMEDRIVER_PORT is still in use after the run."
+    if [ -n "$TEST_FILE" ]; then
+        summarize "$status" | tee "logs/${logname}summary.log"
+    fi
+    rm -f -- "$runstart"
 }
+runstart="logs/.${logname}run_start"
+touch "$runstart"
 
 # Run header, at the top of the Nightwatch log
 chromedriver_bin="${CHROMEDRIVER_PATH:-$(node -p "require('chromedriver').path" 2>/dev/null)}"
