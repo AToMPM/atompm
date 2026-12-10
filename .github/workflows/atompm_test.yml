@@ -25,7 +25,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    
+    env:
+      # the chromedriver that setup-chromedriver matched to Chrome; without it
+      # Nightwatch uses the npm package's, the newest patch for Chrome's build
+      CHROMEDRIVER_PATH: /usr/local/bin/chromedriver
+
     steps:
     
     - uses: actions/checkout@v4
