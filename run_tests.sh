@@ -180,7 +180,11 @@ chrome_bin="${CHROME_PATH:-$(command -v google-chrome chromium chromium-browser 
     echo "commit:       $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet HEAD 2>/dev/null || echo ' (uncommitted changes)')"
     echo "chromedriver: $("$chromedriver_bin" --version 2>/dev/null || echo "not found ($chromedriver_bin)")"
     echo "chrome:       $("$chrome_bin" --version 2>/dev/null || echo "not found ($chrome_bin)")"
-    echo "testuser:     $([ -d users/testuser ] && echo exists || echo missing)"
+    if [ "$testname" = 02_login_test ] || [ -z "$TEST_FILE" ]; then
+        echo "testuser:     none (test 02 signs up)"
+    else
+        echo "testuser:     fresh copy of users/(default)"
+    fi
     if port_busy "$CHROMEDRIVER_PORT"; then
         echo "port $CHROMEDRIVER_PORT:    busy before the run: $(ss -ltnpH "sport = :$CHROMEDRIVER_PORT" 2>/dev/null | grep -o 'users:.*' | head -1)"
     else
@@ -200,6 +204,17 @@ if ! stop_chromedriver; then
     exit 1
 fi
 trap cleanup EXIT
+
+# Start each test file from the users/ CI has: no testuser before test 02
+# (and before a run of all files), which creates it through the sign-up form;
+# for the others, testuser as sign-up creates it: a copy of users/(default)
+# plus passwd, the SHA-1 of the password 'test'. The run's testuser is left
+# in place to inspect until the next run.
+rm -rf -- users/testuser
+if [ "$testname" != 02_login_test ] && [ -n "$TEST_FILE" ]; then
+    cp -r -- 'users/(default)' users/testuser
+    printf %s a94a8fe5ccb19ba61c4c0873d391e987982fbbd3 > users/testuser/passwd
+fi
 
 #run server
 echo "Starting server..."
