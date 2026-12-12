@@ -35,6 +35,12 @@ function track_mouse(client) {
         // log every button event with its target, to logs/<test>_browser.log
         // (the flag lets helpers check the logger is still installed)
         window.__mouse_logging = true;
+
+        // the browser log gives uncaught errors only a location (0:0 when the
+        // throwing frame came from a WebDriver call), so log their stack too
+        window.addEventListener('error', function (e) {
+            console.log('uncaught: ' + e.message + ' | ' + (e.error && e.error.stack));
+        }, true);
         ['mousedown', 'mouseup', 'click'].forEach(function (type) {
             window.addEventListener(type, function (e) {
                 var t = e.target;
