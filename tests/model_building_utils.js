@@ -404,10 +404,49 @@ function save_model(client, folder_name, model_name) {
             if (!save_ele) {
                 throw new Error("Save button element not found before clicking");
             }
-            const actions = this.actions({ async: false });
-            return actions
-                .move({ 'origin': save_ele })
-                .click();
+            return this.actions({ async: false }).move({ 'origin': save_ele });
+        });
+
+    // the page saw the move only if the mouse follower is now on the button
+    const hover_timeout = 2000;
+    let hover = null;
+    let hover_start = null; // set when the check runs, not when it is queued
+    let polls = 0;
+    client.waitUntil(async function () {
+        if (hover_start === null) {
+            hover_start = Date.now();
+        }
+        polls++;
+        hover = await new Promise(resolve => client.execute(function (selector) {
+            const btn = document.querySelector(selector);
+            const f = document.getElementById('selenium_mouse_follower');
+            if (!btn || !f) {
+                return { on_button: false, follower: f ? 'no position' : 'missing' };
+            }
+            const r = btn.getBoundingClientRect();
+            const x = parseFloat(f.style.left) - window.scrollX;
+            const y = parseFloat(f.style.top) - window.scrollY;
+            return {
+                on_button: x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
+                follower: f.style.left + ',' + f.style.top,
+                ms_since_load: Math.round(performance.now())
+            };
+        }, [save_button], response => resolve(response.value)));
+        return (hover && hover.on_button) || Date.now() - hover_start > hover_timeout;
+    }, hover_timeout + 1000, 50, "Checking the page received the move onto Save");
+
+    client.perform(function () {
+        const waited = Date.now() - hover_start;
+        console.log("Save hover: " + JSON.stringify(hover) + " after " + waited + "ms, "
+            + polls + " check(s)");
+        if (!hover || !hover.on_button) {
+            client.saveScreenshot("screenshots/" + client.currentTest.module + "/no_mouse_input.png");
+            client.assert.fail("Page received no mouse input after reload (follower at "
+                + (hover && hover.follower) + " after " + waited + "ms)");
+        }
+    })
+        .perform(function () {
+            return this.actions({ async: false }).move({ 'origin': save_ele }).click();
         })
         // logged after the click, so the lookups don't delay it
         .getElementRect(save_button, rect => {
