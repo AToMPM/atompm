@@ -156,16 +156,29 @@ summarize() {
         printf '%-13s%s error line(s) (%s)\n' "$(basename "$f" .log | sed "s/^$logname//"):" "$n" "$f"
         grep -iE 'error|exception|traceback' "$f" | cut -c1-240 | head -3 | sed 's/^/  /' || true
     done
+    f="logs/${logname}chromedriver.log"
+    if [ "$status" -ne 0 ] && [ -f "$f" ] && [ "$f" -nt "$runstart" ]; then
+        printf 'chromedriver: %s\n' "$f ($(du -h "$f" | cut -f1); each command sent to Chrome)"
+    fi
     echo "==="
 }
 
 cleanup() {
     local status=$?
-    [ -n "${serverpid:-}" ] && kill "$serverpid" 2>/dev/null
-    [ -n "${mtpid:-}" ] && kill "$mtpid" 2>/dev/null
+    # a server that already crashed must not stop the cleanup (set -e)
+    if [ -n "${serverpid:-}" ] && ! kill "$serverpid" 2>/dev/null; then
+        echo "Server was no longer running (see logs/${logname}node.log)."
+    fi
+    if [ -n "${mtpid:-}" ] && ! kill "$mtpid" 2>/dev/null; then
+        echo "Model transformation server was no longer running (see logs/${logname}python.log)."
+    fi
     stop_chromedriver || echo "Warning: port $CHROMEDRIVER_PORT is still in use after the run."
     if [ -n "$TEST_FILE" ]; then
         summarize "$status" | tee "logs/${logname}summary.log"
+        # large (about 20 MB for test 06); only needed to debug a failure
+        if [ "$status" -eq 0 ]; then
+            rm -f -- "logs/${logname}chromedriver.log"
+        fi
     fi
     rm -f -- "$runstart"
 }
