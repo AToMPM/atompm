@@ -140,31 +140,49 @@ GUIUtils = function(){
 			var de 	 = defaultEntry( explodeType(type) ),
 				 isMap = type.match(/^map/),
                  matches = undefined;
+			// the focus/blur helpers below add and remove a blank entry; they
+			// leave empty text, and text that isn't valid JSON, as typed
+			var editedinput = function(_){
+				 if( _.val().trim() == '' )
+					 return undefined;
+				 try			{return getinput(_);}
+				 catch(err)	{return undefined;}
+			};
 			input.focus( 
 					(isMap ?
 						function()	
 						{
-						 	var newVal = utils.mergeDicts([getinput(input),de]);
+							var val = editedinput(input);
+							if( val == undefined )
+								return;
+						 	var newVal = utils.mergeDicts([val,de]);
 						 	input.val( utils.jsond(utils.jsons(newVal,undefined,'   ')));
 						} :
 						function()	
 						{
-						 	var newVal = getinput(input).concat(de);
+							var val = editedinput(input);
+							if( val == undefined )
+								return;
+						 	var newVal = val.concat(de);
 						 	input.val( utils.jsond(utils.jsons(newVal,undefined,'   ')));
 						}));
 			input.blur(
 					(isMap ?
 						function()	
 						{
-							var val = getinput(input);
+							var val = editedinput(input);
+							if( val == undefined )
+								return;
 							utils.splitDict(val,utils.keys(de));
 						 	input.val( utils.jsond(utils.jsons(val,undefined,'   ')));
 						} :
 						function()	
 						{
-							var val = getinput(input);
+							var val = editedinput(input);
+							if( val == undefined )
+								return;
 							if( utils.jsons(utils.tail(val)) == utils.jsons(de[0]) )
-								val.pop();
+						val.pop();
 						 	input.val( utils.jsond(utils.jsons(val,undefined,'   ')));
 						}));
 		}
