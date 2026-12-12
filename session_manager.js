@@ -405,8 +405,13 @@ function handle_http_message(url, req, resp){
     }
 
     for (let wid of wids) {
-        if (workers[wid] == undefined)
-            _utils.respond(resp, 400, 'wid ' + wid + ' not found in workers: ' + workers);
+        if (workers[wid] == undefined) {
+            let known = Object.keys(workers).filter(k => workers[k] != undefined);
+            logger.warn("unknown worker id " + wid + " for " + req.method + " " + url.pathname +
+                " (known: " + known.join(', ') + ")");
+            _utils.respond(resp, 400, 'unknown worker id :: ' + wid);
+            return;
+        }
     }
 
     /* save resp object and forward request to worker(s) (if request is PUT or
