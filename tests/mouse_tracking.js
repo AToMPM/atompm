@@ -44,10 +44,38 @@ function track_mouse(client) {
             }, true);
         });
 
+        // count move events by kind, read by input_state(): shows whether
+        // pointer events arrive when mouse events don't, and how late the last
+        // mousemove was handled after Chrome created it
+        window.__input = { mousemove: 0, pointermove: 0, pointerrawupdate: 0, last_move: null };
+        ['pointermove', 'pointerrawupdate'].forEach(function (type) {
+            window.addEventListener(type, function () { window.__input[type]++; }, true);
+        });
+        window.addEventListener('mousemove', function (e) {
+            window.__input.mousemove++;
+            window.__input.last_move = {
+                x: e.pageX, y: e.pageY,
+                created: Math.round(e.timeStamp),
+                handled: Math.round(performance.now())
+            };
+        }, true);
+
+    });
+}
+
+// Runs in the page: the counters above plus focus and visibility.
+function input_state() {
+    const f = document.getElementById('selenium_mouse_follower');
+    return Object.assign({}, window.__input || { missing: true }, {
+        follower: f ? f.style.left + ',' + f.style.top : 'missing',
+        focus: document.hasFocus(),
+        visibility: document.visibilityState,
+        now: Math.round(performance.now())
     });
 }
 
 module.exports = {
     '@disabled': true,
-    track_mouse
+    track_mouse,
+    input_state
 };

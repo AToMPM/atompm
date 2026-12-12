@@ -119,7 +119,6 @@ jobs:
       with:
         path: |
           ./logs/
-          !./logs/*chromedriver.log
           ./screenshots/
           ./tests_output/
         if-no-files-found: ignore
