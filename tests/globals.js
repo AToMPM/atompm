@@ -28,7 +28,22 @@ module.exports = {
             const lines = (logs || []).map(l =>
                 format_time(l.timestamp) + " [" + (l.level && l.level.name || l.level) + "] " + l.message);
             fs.writeFileSync('./logs/' + module + '_browser.log', lines.join('\n') + '\n');
-            done();
         });
+        // headless runs only (nightwatch.conf.js): Chrome's input trace,
+        // in trace format for https://ui.perfetto.dev
+        if ((browser.options.desiredCapabilities['goog:loggingPrefs'] || {}).performance) {
+            browser.getLog('performance', function (logs) {
+                const events = [];
+                for (const l of logs || []) {
+                    const m = JSON.parse(l.message).message;
+                    if (m.method === 'Tracing.dataCollected') {
+                        events.push(m.params);
+                    }
+                }
+                fs.writeFileSync('./logs/' + module + '_trace.json',
+                    JSON.stringify({ traceEvents: events }) + '\n');
+            });
+        }
+        browser.perform(() => done());
     }
 };

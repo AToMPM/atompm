@@ -160,6 +160,10 @@ summarize() {
     if [ "$status" -ne 0 ] && [ -f "$f" ] && [ "$f" -nt "$runstart" ]; then
         printf 'chromedriver: %s\n' "$f ($(du -h "$f" | cut -f1); each command sent to Chrome)"
     fi
+    f="logs/${logname}trace.json"
+    if [ "$status" -ne 0 ] && [ -f "$f" ] && [ "$f" -nt "$runstart" ]; then
+        printf '%-13s%s\n' "trace:" "$f ($(du -h "$f" | cut -f1); input events in Chrome, open in ui.perfetto.dev)"
+    fi
     echo "==="
 }
 
@@ -177,7 +181,7 @@ cleanup() {
         summarize "$status" | tee "logs/${logname}summary.log"
         # large (about 20 MB for test 06); only needed to debug a failure
         if [ "$status" -eq 0 ]; then
-            rm -f -- "logs/${logname}chromedriver.log"
+            rm -f -- "logs/${logname}chromedriver.log" "logs/${logname}trace.json"
         fi
     fi
     rm -f -- "$runstart"
