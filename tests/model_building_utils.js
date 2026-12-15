@@ -1,5 +1,6 @@
 const div_utils = require('./div_utils');
 const { fix_selector } = require("./div_utils");
+const mouse_tracking = require('./mouse_tracking');
 
 function create_class(client, x, y, i, element_type) {
 
@@ -404,10 +405,87 @@ function save_model(client, folder_name, model_name) {
             if (!save_ele) {
                 throw new Error("Save button element not found before clicking");
             }
-            const actions = this.actions({ async: false });
-            return actions
-                .move({ 'origin': save_ele })
-                .click();
+            return this.actions({ async: false }).move({ 'origin': save_ele });
+        });
+
+    // the page saw the move only if the mouse follower is now on the button
+    const hover_timeout = 2000;
+    let hover = null;
+    let hover_start = null; // set when the check runs, not when it is queued
+    let polls = 0, unfocused_polls = 0, hidden_polls = 0, hover_waited = 0;
+    client.waitUntil(async function () {
+        if (hover_start === null) {
+            hover_start = Date.now();
+        }
+        polls++;
+        hover = await new Promise(resolve => client.execute(function (selector) {
+            const btn = document.querySelector(selector);
+            const f = document.getElementById('selenium_mouse_follower');
+            if (!btn || !f) {
+                return { on_button: false, follower: f ? 'no position' : 'missing' };
+            }
+            const r = btn.getBoundingClientRect();
+            const x = parseFloat(f.style.left) - window.scrollX;
+            const y = parseFloat(f.style.top) - window.scrollY;
+            return {
+                on_button: x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
+                follower: f.style.left + ',' + f.style.top,
+                ms_since_load: Math.round(performance.now()),
+                focus: document.hasFocus(),
+                visibility: document.visibilityState
+            };
+        }, [save_button], response => resolve(response.value)));
+        if (hover && !hover.focus) unfocused_polls++;
+        if (hover && hover.visibility !== 'visible') hidden_polls++;
+        hover_waited = Date.now() - hover_start;
+        return (hover && hover.on_button) || hover_waited > hover_timeout;
+    }, hover_timeout + 1000, 50, "Checking the page received the move onto Save");
+
+    // only when the move was lost (the test fails either way): what the page
+    // saw, whether it still draws frames, and whether a second move arrives
+    let diagnosis = null;
+    client.waitUntil(async function () {
+        if (hover && hover.on_button) {
+            return true;
+        }
+        const state = () => new Promise(resolve =>
+            client.execute(mouse_tracking.input_state, [], r => resolve(r.value)));
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        diagnosis = { before: await state() };
+        // a mousemove waits for the next frame: does the page draw one?
+        diagnosis.frame = await new Promise(resolve => client.executeAsync(function (done) {
+            const t0 = performance.now();
+            requestAnimationFrame(() => done({ drawn: true, after_ms: Math.round(performance.now() - t0) }));
+            setTimeout(() => done({ drawn: false, after_ms: 1000 }), 1000);
+        }, [], r => resolve(r.value)));
+        diagnosis.after_frame = await state();
+        // a probe move to a new point (3px right), so Chrome sees a change
+        await new Promise(resolve => client.perform(function () {
+            return this.actions({ async: false }).move({ 'origin': save_ele, 'x': 3, 'y': 0 });
+        }).perform(() => resolve()));
+        for (let i = 0; i < 10; i++) {
+            diagnosis.after_probe = await state();
+            if (diagnosis.after_probe.mousemove > diagnosis.after_frame.mousemove) {
+                break;
+            }
+            await sleep(100);
+        }
+        return true;
+    }, 5000, 50, "Diagnosing the lost move");
+
+    client.perform(function () {
+        const waited = hover_waited;
+        console.log("Save hover: " + JSON.stringify(hover) + " after " + waited + "ms, "
+            + polls + " check(s), " + unfocused_polls + " unfocused, " + hidden_polls + " hidden");
+        if (!hover || !hover.on_button) {
+            console.log("Lost move diagnosis: " + JSON.stringify(diagnosis));
+            client.saveScreenshot("screenshots/" + client.currentTest.module + "/no_mouse_input.png");
+            client.assert.fail("Page received no mouse input after reload (follower at "
+                + (hover && hover.follower) + " after " + waited + "ms)");
+        }
+    })
+        .perform(function () {
+            return this.actions({ async: false }).move({ 'origin': save_ele }).click();
         })
         // logged after the click, so the lookups don't delay it
         .getElementRect(save_button, rect => {
