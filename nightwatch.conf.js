@@ -63,14 +63,12 @@ module.exports = {
                         'disable-dev-shm-usage'
                     ],
                     // Chrome's trace of each input event's path from the
-                    // DevTools Input domain to the page, and (content) when
-                    // the tab starts and stops ignoring input
-                    // (WebContentsImpl::IgnoreInputEvents); tests/globals.js
+                    // DevTools Input domain to the page; tests/globals.js
                     // writes it to logs/<test>_trace.json
                     perfLoggingPrefs: {
                         enableNetwork: false,
                         enablePage: false,
-                        traceCategories: 'input,latencyInfo,content'
+                        traceCategories: 'input,latencyInfo'
                     }
                 },
                 'goog:loggingPrefs': { browser: 'ALL', performance: 'ALL' }
