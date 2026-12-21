@@ -73,6 +73,25 @@ module.exports = {
                 },
                 'goog:loggingPrefs': { browser: 'ALL' }
             }
+        },
+
+        // run_tests.sh --virtual-display: Chrome with its window, as large as
+        // the virtual screen, so a screenshot of the screen shows its dialogs
+        run_virtual_display: {
+            extends: 'default',
+            desiredCapabilities: {
+                browserName: 'chrome',
+                'goog:chromeOptions': {
+                    args: [
+                        'ozone-platform=x11',
+                        'window-position=0,0',
+                        'window-size=1920,1200',
+                        'disable-gpu',
+                        'no-sandbox',
+                        'disable-dev-shm-usage'
+                    ]
+                }
+            }
         }
     }
 };
