@@ -182,7 +182,7 @@ GUIUtils = function(){
 							if( val == undefined )
 								return;
 							if( utils.jsons(utils.tail(val)) == utils.jsons(de[0]) )
-						val.pop();
+								val.pop();
 						 	input.val( utils.jsond(utils.jsons(val,undefined,'   ')));
 						}));
 		}
