@@ -178,6 +178,29 @@ module.exports = {
         });
     },
 
+    'B and C can share the model too': function (client) {
+        const from = {};
+        for (const name of ['A', 'B', 'C']) {
+            use_window(client, name);
+            open_share_dialog(client);
+            client.perform(function () {
+                from[name] = { ...links };
+                console.log("links from " + name + ": " + JSON.stringify(from[name]));
+            });
+            close_share_dialog(client);
+        }
+        client.perform(function () {
+            client.assert.deepStrictEqual(from.B, from.A, "B gives the same links as A");
+        });
+
+        // C has its own icons, so its links differ: try one
+        join(client, 'D', 'modelShareLink');
+        rename_class(client, 'D', "FromD", ['A', 'B', 'C']);
+        use_window(client, 'D');
+        client.closeWindow();
+        use_window(client, 'A');
+    },
+
     'Everyone sees a new name': function (client) {
         rename_class(client, 'A', "FromA", ['B', 'C']);
         rename_class(client, 'B', "FromB", ['A', 'C']);

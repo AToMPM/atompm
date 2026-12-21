@@ -194,7 +194,9 @@ WindowManagement = function(){
 				null);
 		}
 
-		let url = "/collabReq" + "?cid=" + __clientID + "&user=" + __user + "&address=" + window.location.href;
+		// without the query: a window opened from a share link has one already
+		let address = window.location.origin + window.location.pathname;
+		let url = "/collabReq" + "?cid=" + __clientID + "&user=" + __user + "&address=" + address;
 		HttpUtils.httpReq("GET", url, null, create_collab);
 	};
 	

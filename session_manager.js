@@ -25,6 +25,7 @@ let responses = [];
 /* a map of client IDs to their worker wids */
 let clientIDs2csids = {};
 let clientIDs2asids = {};
+let csids2asids = {}; // the asworker that each csworker is subscribed to
 
 /* a map of socket IDs to the client/worker IDs who are listening
    this is to aid debugging
@@ -152,6 +153,7 @@ function init_session_manager(httpserver){
                             __registerListener(cwid, socket.id, cid);
                             clientIDs2csids[cid] = [cwid];
                             clientIDs2asids[cid] = awid;
+                            csids2asids[cwid] = awid;
 
                             // set up the csworker listening to the asworker
                             let params = {'aswid': awid};
@@ -167,7 +169,7 @@ function init_session_manager(httpserver){
                             // set up client-csworker comms
                             __registerListener(existingcwid, socket.id, cid);
                             clientIDs2csids[cid] = [existingcwid];
-                            clientIDs2asids[cid] = existingawid;
+                            clientIDs2asids[cid] = csids2asids[existingcwid];
 
                             cwid = existingcwid;
 
@@ -179,6 +181,7 @@ function init_session_manager(httpserver){
                             __registerListener(cwid, socket.id, cid);
                             clientIDs2csids[cid] = [cwid];
                             clientIDs2asids[cid] = existingawid;
+                            csids2asids[cwid] = existingawid;
 
                             /* TODO: Has to be done by the client in init.js
                                to avoid a race condition with the client
