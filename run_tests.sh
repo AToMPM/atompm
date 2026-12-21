@@ -13,6 +13,10 @@ set -o pipefail
 # --repeat runs the test file N times, keeps the logs and screenshots of each
 # failed run under logs/repeat/<test>/run_NN/, and prints a pass/fail table.
 #
+# Tests 07 and 99 use what test 06 builds, so they continue with the testuser
+# that a passed run of 06 left. If another test has replaced it since, 06 runs
+# first. After changing 06, or the code it tests, run 06 again yourself.
+#
 # Several checkouts can run tests at once: each run uses the first free set of
 # ports from 8124 (server), 8125 (transformations) and 4444 (chromedriver), then
 # 8134, 8135 and 4454, etc. Set ATOMPM_PORT, ATOMPM_MT_PORT and CHROMEDRIVER_PORT
@@ -116,6 +120,21 @@ if [ "$REPEAT" -gt 1 ]; then
     } | tee "logs/${logname}repeat.log"
     rm -f -- "$keepdir.start"
     exit $((failures > 0))
+fi
+
+# in the testuser that a passed run of test 06 leaves
+built_by_06="users/testuser/.built_by_test_06"
+needs_06=false
+case "${testname:-}" in 07_transformation_test|99_ecore_toolbar_test) needs_06=true ;; esac
+if [ "$needs_06" = true ] && [ ! -f "$built_by_06" ]; then
+    echo "$testname uses what test 06 builds: running test 06 first."
+    run_args=()
+    [ "$HEADLESS" = true ] && run_args+=(--headless)
+    [ "$VIRTUAL" = true ] && run_args+=(--virtual-display)
+    if ! "$0" "${run_args[@]}" tests/06_creating_dsl.js; then
+        echo "Test 06 failed, so $testname was not run."
+        exit 1
+    fi
 fi
 
 mkdir -p -- "logs"
@@ -265,6 +284,9 @@ cleanup() {
             rm -f -- "logs/${logname}chromedriver.log" "screenshots/$testname/whole_screen.png"
         fi
     fi
+    if [ "$status" -eq 0 ] && [ "${testname:-}" = 06_creating_dsl ] && [ -z "$TESTCASE" ]; then
+        touch "$built_by_06"
+    fi
     rm -f -- "$runstart" "$pidfile"
 }
 runstart="logs/.${logname}run_start"
@@ -280,6 +302,8 @@ chrome_bin="${CHROME_PATH:-$(command -v google-chrome chromium chromium-browser 
     echo "chrome:       $("$chrome_bin" --version 2>/dev/null || echo "not found ($chrome_bin)")"
     if [ "$testname" = 02_login_test ] || [ -z "$TEST_FILE" ]; then
         echo "testuser:     none (test 02 signs up)"
+    elif [ "$needs_06" = true ]; then
+        echo "testuser:     as test 06 left it"
     else
         echo "testuser:     fresh copy of users/(default)"
     fi
@@ -294,15 +318,12 @@ trap cleanup EXIT
 # for the others, testuser as sign-up creates it: a copy of users/(default)
 # plus passwd, the SHA-1 of the password 'test'. The run's testuser is left
 # in place to inspect until the next run.
-rm -rf -- users/testuser
-if [ "$testname" != 02_login_test ] && [ -n "$TEST_FILE" ]; then
+if [ "$needs_06" = false ]; then
+    rm -rf -- users/testuser
+fi
+if [ "$needs_06" = false ] && [ "$testname" != 02_login_test ] && [ -n "$TEST_FILE" ]; then
     cp -r -- 'users/(default)' users/testuser
     printf %s a94a8fe5ccb19ba61c4c0873d391e987982fbbd3 > users/testuser/passwd
-    # test 07 uses the formalism and model that test 06 builds; this saved copy
-    # lets it run without 06
-    if [ "$testname" = 07_transformation_test ]; then
-        cp -r -- tests/fixtures/autotest users/testuser/autotest
-    fi
 fi
 
 #run server

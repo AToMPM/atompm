@@ -1,70 +1,84 @@
-let user_utils = require('./user_utils');
-let model_utils = require('./model_utils');
+// Exports the metamodel and the model built by test 06 to Ecore, with the
+// buttons of the Ecore toolbar. run_tests.sh runs 06 first if needed.
 
-let fs = require('fs');
+const fs = require('fs');
+const user_utils = require('./user_utils');
+const model_utils = require('./model_utils');
+const { wait_for_toolbar_button, click_and_wait_for_reply } = require('./page_utils');
+const mouse_tracking = require('./mouse_tracking.js');
 
-let ecore_dir = "./exported_to_ecore/";
+const ecore_dir = './exported_to_ecore/';
+const metamodel_export = ecore_dir + 'autotestMetamodel.ecore';
+const model_export = ecore_dir + 'autotest_instanceModel.xmi';
 
-// tests the ecore toolbar
-// TODO: temporarily disable this test for CI and local runs; re-enable after fixing flakiness
+const toolbar = '/Toolbars/Ecore/Export2Ecore.buttons.model';
+const toolbar_buttons = "#\\2f Toolbars\\2f Ecore\\2f Export2Ecore\\2e buttons\\2e model\\2f ";
+
+// Load a model, press an export button, and accept the dialog's default names.
+// The server replies after it has written the file.
+function export_model(client, model_name, button, plugin) {
+    model_utils.load_model(client, "autotest", model_name);
+    // the dialog's default names come from the loaded model
+    client.expect.title().to.contain(model_name).before(10000);
+
+    model_utils.load_toolbar(client, [toolbar]);
+    wait_for_toolbar_button(client, toolbar_buttons + button, button);
+    client.click(toolbar_buttons + button)
+        .waitForElementVisible("#dialog_btn", 2000, button + " dialog opens");
+    click_and_wait_for_reply(client, "#dialog_btn", '/plugins/' + plugin + '/', 5000,
+        button + " replied");
+    client.waitForElementNotPresent("#dialog_btn", 2000, button + " dialog closes");
+}
+
+function check_export(client, path, expected) {
+    client.perform(function () {
+        const exists = fs.existsSync(path);
+        client.assert.ok(exists, "Exported file exists: " + path);
+        const contents = exists ? fs.readFileSync(path, 'utf8') : '';
+        for (const text of expected) {
+            client.assert.ok(contents.includes(text), "Exported file contains: " + text);
+        }
+        client.assert.ok(!contents.includes('undefined'), "Exported file has no undefined values");
+    });
+}
+
 module.exports = {
-    '@disabled': true,
-
-    beforeEach: function (client) {
-        client.url(client.launch_url).pause(1000);
+    // Remove what an earlier run exported. The folder goes too, unless it holds
+    // other exports, so that the server has to create it as on a new install.
+    before: function () {
+        fs.rmSync(metamodel_export, { force: true });
+        fs.rmSync(model_export, { force: true });
+        if (fs.existsSync(ecore_dir) && fs.readdirSync(ecore_dir).length === 0) {
+            fs.rmdirSync(ecore_dir);
+        }
     },
 
-    'Login': function (client) {
-        user_utils.login(client);
+    beforeEach: async function (client) {
+        await user_utils.open_atompm(client);
+        mouse_tracking.track_mouse(client);
     },
 
-
-    'Export MM test': function (client) {
-        model_utils.load_model(client, "autotest", "autotest.model");
-
-        model_utils.load_toolbar(client, ["Toolbars/Ecore/Export2Ecore.buttons.model"]);
-
-        let MMbutton = "#Toolbars\\2f Ecore\\2f Export2Ecore\\2e buttons\\2e model\\2f ExportMM2Ecore";
-        client.waitForElementPresent(MMbutton, 2000, "Load MM Button");
-        client.click(MMbutton);
-
-        let dialog_btn = "#dialog_btn";
-        client.waitForElementPresent(dialog_btn, 2000, "Load MM Menu");
-        client.click(dialog_btn);
-
-
-        // client.pause(3000);
-
-        // let ecore_path = ecore_dir + "autotestMetamodel.ecore";
-        // client.verify.ok(fs.existsSync(ecore_dir), "Check folder existance: '" + ecore_dir + "'");
-        // client.verify.ok(fs.existsSync(ecore_path), "Check file existance: '" + ecore_path + "'");
-
-
+    'Login': async function (client) {
+        await user_utils.login(client);
     },
 
-    'Export M test': function (client) {
-        model_utils.load_model(client, "autotest", "autotest_instance.model");
+    'Export metamodel': function (client) {
+        export_model(client, "autotest.model", "ExportMM2Ecore", "exportMM2Ecore");
 
-        model_utils.load_toolbar(client, ["Toolbars/Ecore/Export2Ecore.buttons.model"]);
-
-        let Mbutton = "#Toolbars\\2f Ecore\\2f Export2Ecore\\2e buttons\\2e model\\2f ExportM2Ecore";
-        client.waitForElementPresent(Mbutton, 2000, "Load M Button");
-        client.click(Mbutton);
-
-        let dialog_btn = "#dialog_btn";
-        client.waitForElementPresent(dialog_btn, 2000, "Load M Menu");
-        client.click(dialog_btn);
-
-
-        // client.pause(3000);
-        //
-        // let ecore_path = ecore_dir + "autotest_instanceModel.xmi";
-        // client.verify.ok(fs.existsSync(ecore_dir), "Check folder existance: '" + ecore_dir + "'");
-        // client.verify.ok(fs.existsSync(ecore_path), "Check file existance: '" + ecore_path + "'");
-
-
+        const classes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']
+            .map(letter => 'xsi:type="ecore:EClass" name="Class' + letter + '"');
+        check_export(client, metamodel_export,
+            [...classes, 'name="testAssoc" eType="#//ClassB"',
+                'name="file_html" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"',
+                '<eLiterals name="Red"/>', '<eLiterals name="Green" value="1"/>',
+                '<eLiterals name="Blue" value="2"/>', '</ecore:EPackage>']);
     },
 
+    'Export model': function (client) {
+        export_model(client, "autotest_instance.model", "ExportM2Ecore", "exportM2Ecore");
 
-
+        check_export(client, model_export,
+            ['<ClassALink test="hello">', '<ClassILink int="123" string="bonjour"',
+                '<self int="123" string="bonjour"', '</autotest_instanceRoot>']);
+    },
 };
