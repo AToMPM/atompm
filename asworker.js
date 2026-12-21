@@ -5,6 +5,7 @@
 const {
     __errorContinuable,
     __httpReq,
+    __MT_PORT,
     __postInternalErrorMsg, __postMessage,
     __sequenceNumber,
     __successContinuable,
@@ -47,7 +48,7 @@ module.exports = {
 							method,
 							uri + '?wid=' + self.__mtwid,
 							reqData,
-							8125);
+							__MT_PORT);
 					}];
 
 			if( this.__mtwid == undefined )
@@ -71,7 +72,7 @@ module.exports = {
 						},
   						function()
   						{
-							return __httpReq('POST','/mtworker',undefined,8125);
+							return __httpReq('POST','/mtworker',undefined,__MT_PORT);
 	  					},
   						function(mtwid)
   						{
@@ -80,7 +81,7 @@ module.exports = {
 										'PUT',
   										'/aswSubscription?wid='+self.__mtwid,
   										{'aswid':__wid},
-  										8125);
+  										__MT_PORT);
 	  					},
 						function()
 						{
@@ -102,7 +103,7 @@ module.exports = {
   										'/envvars?wid='+self.__mtwid,
   										{'username':reqData['username'],
 										 'defaultDCL':prefs['default-mt-dcl']['value']},
-  										8125);
+  										__MT_PORT);
 	  					},
   						function()
   						{
@@ -121,7 +122,7 @@ module.exports = {
 									'm': m,
 									'sequence#': __sequenceNumber(0)
 								},
-								8125);
+								__MT_PORT);
   						},
   						function()
   						{
@@ -129,7 +130,7 @@ module.exports = {
 										'PUT',
   										'/current.transform?wid='+self.__mtwid,
   										{'transfs':reqData['transfs']},
-  										8125);
+  										__MT_PORT);
 	  					},
 						function()
 						{

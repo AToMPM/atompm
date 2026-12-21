@@ -621,7 +621,7 @@ let httpserver = _http.createServer(
 
 session_manager.init_session_manager(httpserver);
 
-let port = 8124;
+let port = Number(process.env.ATOMPM_PORT) || 8124;
 httpserver.listen(port);
 
 logger.info("AToMPM listening on port: " + port);

@@ -25,7 +25,7 @@ module.exports = {
     '@disabled': true,
 
     beforeEach: async function (client) {
-        await client.url('http://localhost:8124/atompm').pause(300).maximizeWindow();
+        await client.url(client.launch_url).pause(300).maximizeWindow();
         mouse_tracking.track_mouse(client);
     },
 

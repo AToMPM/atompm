@@ -16,6 +16,7 @@ else:
 	from socketserver import ThreadingMixIn
 	from mtworker import mtworkerThread
 
+from ptcal.utils import MT_PORT
 
 
 mtw2msgQueue = {}		#maps mtworkers to their message queues 
@@ -175,7 +176,7 @@ class HTTPServerThread(threading.Thread) :
 
 	def run(self):
 		logging.debug('HTTPServerThread start')
-		self.httpd = MultiThreadedHTTPServer(('127.0.0.1', 8125), HTTPRequestHandler)
+		self.httpd = MultiThreadedHTTPServer(('127.0.0.1', MT_PORT), HTTPRequestHandler)
 		self.httpd.serve_forever()
 		self.httpd.socket.close()
 

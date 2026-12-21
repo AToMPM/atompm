@@ -14,7 +14,38 @@ Follow the tool's documentation for setting up a new project and importing AToMP
 Currently, there is no style guide for AToMPM code. In the future, the [Prettier](https://prettier.io/) tool will most likely be used.
 
 ## Testing
-To run tests on AToMPM, run `npm test`. Ensure that your resolution of your screen is set quite high, as elements cannot be placed by the script off-screen.
+The tests in `tests/` control AToMPM through a Chrome browser. Run one test file at a time with:
+
+```bash
+./run_tests.sh --headless tests/03_model_test.js
+```
+
+The script starts the AToMPM server, the model transformation server and chromedriver, and stops them at the end. It replaces `users/testuser` with a fresh copy at the start of each run.
+
+* Without `--headless`, the browser window is shown. The screen resolution must then be high, as elements cannot be placed off-screen.
+* `--repeat N` runs the test file N times and prints a table of the results.
+* If chromedriver does not match your browser, set `CHROMEDRIVER_PATH` (and `CHROME_PATH` if needed). For Chromium from snap, use `CHROMEDRIVER_PATH=/snap/bin/chromium.chromedriver`.
+* Logs are written to `logs/<test>_*.log` and screenshots to `screenshots/<test>/`.
+
+### Running several checkouts at once
+
+Tests can run at the same time in different checkouts or git worktrees, but only one run at a time in each. Each run uses the first free set of ports, and prints it at the start:
+
+| | Default | Next set | Environment variable |
+|---|---|---|---|
+| AToMPM server | 8124 | 8134 | `ATOMPM_PORT` |
+| Model transformation server | 8125 | 8135 | `ATOMPM_MT_PORT` |
+| chromedriver (tests only) | 4444 | 4454 | `CHROMEDRIVER_PORT` |
+
+Set the variables to choose the ports yourself. To start AToMPM by hand on other ports, set the first two for both servers:
+
+```bash
+ATOMPM_PORT=8134 ATOMPM_MT_PORT=8135 node httpwsd.js
+```
+
+```bash
+ATOMPM_PORT=8134 ATOMPM_MT_PORT=8135 python3 mt/main.py
+```
 
 ## Architecture
 
