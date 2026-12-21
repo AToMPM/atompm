@@ -777,8 +777,7 @@ WindowManagement = function(){
 	this.spawnHeadlessClient = function (context,onready,onchlog)
 	{
 		var socket = io.connect(
-						window.location.hostname,
-						{'port':8124,'reconnect':false,'force new connection':true});
+						{'reconnect':false,'force new connection':true});
 		socket.on('message',
 		function(msg)	
 		{

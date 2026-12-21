@@ -46,7 +46,7 @@ To install AToMPM, follow these steps:
 
 ## Usage
 
-The commands below are for starting the AToMPM server. Note that the default port is 8124.
+The commands below are for starting the AToMPM server. The default port is 8124, and the model transformation server uses 8125. To use other ports, set `ATOMPM_PORT` and `ATOMPM_MT_PORT` for both commands.
 
 Once started, the server can be connected to by accessing [http://localhost:8124/atompm](http://localhost:8124/atompm) in either the Firefox or Chrome browsers.
 

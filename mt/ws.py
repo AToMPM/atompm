@@ -5,6 +5,7 @@ See COPYING.lesser and README.md in the root of this project for full details'''
 
 import threading, json, logging, sys
 import socketio
+from ptcal.utils import SERVER_HOST
 
 '''
 	a friendly wrapper around a socketio client
@@ -41,7 +42,7 @@ class WebSocket :
 			self.socketIO.on('connect', self._onopen)
 			self.socketIO.on('message', self._onmessage)
 
-			self.socketIO.connect('http://127.0.0.1:8124')
+			self.socketIO.connect('http://' + SERVER_HOST)
 			self.socketIO.sleep(1)
 
 			data = {'method': 'POST', 'url': '/changeListener?wid='+self._aswid + '&id=mt'}

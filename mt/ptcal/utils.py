@@ -1,12 +1,18 @@
 '''This file is part of AToMPM - A Tool for Multi-Paradigm Modelling
 Copyright 2011 by the AToMPM team and licensed under the LGPL
 See COPYING.lesser and README.md in the root of this project for full details'''
-import pprint, json, re, math, threading, sys
+import os, pprint, json, re, math, threading, sys
 
 if sys.version_info[0] < 3:
 	import httplib as httplib
 else:
 	import http.client as httplib
+
+# ports of the AToMPM server (httpwsd.js) and of this transformation server
+SERVER_PORT = int(os.environ.get('ATOMPM_PORT') or 8124)
+MT_PORT = int(os.environ.get('ATOMPM_MT_PORT') or 8125)
+SERVER_HOST = '127.0.0.1:%d' % SERVER_PORT
+MT_HOST = '127.0.0.1:%d' % MT_PORT
 
 
 class Utilities :

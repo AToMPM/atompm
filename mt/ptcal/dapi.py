@@ -4,7 +4,7 @@ See COPYING.lesser and README.md in the root of this project for full details'''
 
 import copy, subprocess, traceback, os
 from .pytcore.core.himesis import HConstants as HC
-from .utils import Utilities as utils
+from .utils import Utilities as utils, SERVER_HOST, MT_HOST
 
 '''
     implements the DesignerAPI functions used in pattern/attribute constraints 
@@ -30,7 +30,7 @@ class DesignerAPI :
 
     def _aswPrintReq(self,msg):
         utils.httpReq(    'PUT',
-                          '127.0.0.1:8124',
+                          SERVER_HOST,
                           '/GET/console?wid='+self._aswid,
                           {'text':msg})
 
@@ -261,19 +261,19 @@ class DesignerAPI :
 
 
     def _pauseTransformation(self):
-        self._httpReq("PUT", '127.0.0.1:8125', '/execmode?wid='+self._mtwid, {'mode':'pause'})
+        self._httpReq("PUT", MT_HOST, '/execmode?wid='+self._mtwid, {'mode':'pause'})
 
     def _stopTransformation(self):
-        self._httpReq("PUT", '127.0.0.1:8125', '/execmode?wid='+self._mtwid, {'mode':'stop'})
+        self._httpReq("PUT", MT_HOST, '/execmode?wid='+self._mtwid, {'mode':'stop'})
 
     def _resumeTransformation(self):
-        self._httpReq("PUT", '127.0.0.1:8125', '/execmode?wid='+self._mtwid, {'mode':'play'})
+        self._httpReq("PUT", MT_HOST, '/execmode?wid='+self._mtwid, {'mode':'play'})
 
     def _httpReq(self,method,host,uri,data) :
         if host == None :
             return utils.httpReq(
                 method,
-                '127.0.0.1:8124',
+                SERVER_HOST,
                 uri+'?wid='+self._aswid,
                 data)
         else :

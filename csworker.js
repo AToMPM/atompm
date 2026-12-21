@@ -192,6 +192,7 @@ const {
     __postInternalErrorMsg, __postMessage,
     __postBadReqErrorMsg, __postForbiddenErrorMsg,
     __sequenceNumber,
+    __SERVER_PORT,
     __successContinuable,
     __uri_to_id
 } = require("./__worker");
@@ -623,7 +624,7 @@ module.exports = {
         function (aswid, cswid, cid) {
             let self = this;
             return function (callback, errback) {
-                let io = _siocl('http://localhost:8124');
+                let io = _siocl('http://localhost:' + __SERVER_PORT);
 
                 io.on('connect',
                     function () {

@@ -123,7 +123,7 @@ module.exports = {
     '@disabled': false,
 
     beforeEach: async function (client) {
-        await client.url('http://localhost:8124/atompm').pause(300);
+        await client.url(client.launch_url).pause(300);
         mouse_tracking.track_mouse(client);
         await user_utils.ensure_logged_in(client);
     },

@@ -117,6 +117,11 @@ let	 _wlib,
 	 _plugins,
 	 __wtype;
 
+// ports of the AToMPM server (httpwsd.js) and the model transformation server
+// (mt/httpd.py); workers inherit the server's environment
+const __SERVER_PORT = Number(process.env.ATOMPM_PORT) || 8124,
+	__MT_PORT = Number(process.env.ATOMPM_MT_PORT) || 8125;
+
 //have worker id global so that workers can detect it when loaded
 global.__wid = null;
 
@@ -144,7 +149,7 @@ function __successContinuable(arg)
 function __httpReq(method,url,data,port)
 {
 	if( port === undefined )
-		port = 8124;
+		port = __SERVER_PORT;
 
 	return function(callback,errback)
 			 {
@@ -881,6 +886,9 @@ function get__wtype(){
 }
 
 module.exports = {
+	__SERVER_PORT,
+	__MT_PORT,
+
 	__errorContinuable,
 	__successContinuable,
 	__httpReq,

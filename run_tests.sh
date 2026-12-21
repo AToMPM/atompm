@@ -12,6 +12,12 @@ set -o pipefail
 # runs that one; tests log in via user_utils.ensure_logged_in in beforeEach).
 # --repeat runs the test file N times, keeps the logs and screenshots of each
 # failed run under logs/repeat/<test>/run_NN/, and prints a pass/fail table.
+#
+# Several checkouts can run tests at once: each run uses the first free set of
+# ports from 8124 (server), 8125 (transformations) and 4444 (chromedriver), then
+# 8134, 8135 and 4454, etc. Set ATOMPM_PORT, ATOMPM_MT_PORT and CHROMEDRIVER_PORT
+# to choose them. One checkout can only do one run at a time, as its runs share
+# users/testuser and logs/.
 ARGS=("$@")
 HEADLESS=false
 VIRTUAL=false
@@ -119,7 +125,6 @@ nwlog="./logs/${logname}nightwatch.log"
 # Nightwatch starts chromedriver on this port but can leave it running, and a
 # leftover chromedriver makes the next run's POST /session fail (ECONNRESET).
 # Snap's chromedriver can't be killed, so ask it to shut down instead.
-CHROMEDRIVER_PORT=4444
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 stop_chromedriver() {
     port_busy "$CHROMEDRIVER_PORT" || return 0
@@ -130,6 +135,67 @@ stop_chromedriver() {
     done
     return 1
 }
+
+# One run at a time in this checkout. The locks (fds 8 and 9) are closed for the
+# processes started below, so one that outlives the run doesn't hold them.
+have_flock=false
+if command -v flock > /dev/null; then have_flock=true; fi
+exec 9> logs/.run_lock
+if [ "$have_flock" = true ] && ! flock -n 9; then
+    echo "Another test run is in progress in this checkout."
+    exit 1
+fi
+
+# Stop servers left by a run of this checkout that was killed. Other AToMPM
+# servers (another checkout's, or one you started yourself) are left alone.
+pidfile="logs/.run_pids"
+if [ -f "$pidfile" ]; then
+    while read -r pid; do
+        if ps -o args= -p "$pid" 2>/dev/null | grep -qE '^(node httpwsd\.js|.*python.* mt/main\.py)'; then
+            echo "Stopping process $pid, left by an earlier run"
+            kill "$pid" 2>/dev/null || true
+            for _ in $(seq 25); do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.2
+            done
+        fi
+    done < "$pidfile"
+    rm -f -- "$pidfile"
+fi
+
+# Use this set of ports if all are free. The lock keeps another checkout's run
+# from choosing the same set before this run's servers have started.
+claim_ports() {
+    local port
+    if [ "$have_flock" = true ]; then
+        exec 8> "${TMPDIR:-/tmp}/atompm-tests-$(id -u)-$1.lock"
+        flock -n 8 || return 1
+    fi
+    for port in "$@"; do
+        if port_busy "$port"; then return 1; fi
+    done
+    export ATOMPM_PORT=$1 ATOMPM_MT_PORT=$2 CHROMEDRIVER_PORT=$3
+}
+
+if [ -n "${ATOMPM_PORT:-}${ATOMPM_MT_PORT:-}${CHROMEDRIVER_PORT:-}" ]; then
+    ports=("${ATOMPM_PORT:-8124}" "${ATOMPM_MT_PORT:-8125}" "${CHROMEDRIVER_PORT:-4444}")
+    if ! claim_ports "${ports[@]}"; then
+        echo "The chosen ports (${ports[*]}) are not all free."
+        exit 1
+    fi
+else
+    claimed=false
+    for ((i = 0; i < 100; i += 10)); do
+        if claim_ports $((8124 + i)) $((8125 + i)) $((4444 + i)); then
+            claimed=true
+            break
+        fi
+    done
+    if [ "$claimed" = false ]; then
+        echo "No free set of ports found (tried 8124, 8125, 4444 and the next 9 sets)."
+        exit 1
+    fi
+fi
 
 # Short summary at the end of a test file's run, so it fits in `tail`:
 # result, first failure, screenshots, browser console and server errors.
@@ -199,7 +265,7 @@ cleanup() {
             rm -f -- "logs/${logname}chromedriver.log" "screenshots/$testname/whole_screen.png"
         fi
     fi
-    rm -f -- "$runstart"
+    rm -f -- "$runstart" "$pidfile"
 }
 runstart="logs/.${logname}run_start"
 touch "$runstart"
@@ -217,24 +283,10 @@ chrome_bin="${CHROME_PATH:-$(command -v google-chrome chromium chromium-browser 
     else
         echo "testuser:     fresh copy of users/(default)"
     fi
-    if port_busy "$CHROMEDRIVER_PORT"; then
-        echo "port $CHROMEDRIVER_PORT:    busy before the run: $(ss -ltnpH "sport = :$CHROMEDRIVER_PORT" 2>/dev/null | grep -o 'users:.*' | head -1)"
-    else
-        echo "port $CHROMEDRIVER_PORT:    free"
-    fi
+    echo "ports:        server $ATOMPM_PORT, transformations $ATOMPM_MT_PORT, chromedriver $CHROMEDRIVER_PORT"
     echo "==="
 } | tee "$nwlog"
 
-# Process cleanup
-echo "Cleaning up any past AToMPM processes..."
-pkill -f "node httpwsd.js" || true
-pkill -f "python3 mt/main.py" || true
-if ! stop_chromedriver; then
-    echo "Port $CHROMEDRIVER_PORT is still in use and did not shut down:"
-    ss -ltnp "sport = :$CHROMEDRIVER_PORT" 2>/dev/null || true
-    echo "Stop that process, then run the tests again."
-    exit 1
-fi
 trap cleanup EXIT
 
 # Start each test file from the users/ CI has: no testuser before test 02
@@ -250,14 +302,15 @@ fi
 
 #run server
 echo "Starting server..."
-node httpwsd.js --log=HTTP > "./logs/${logname}node.log" 2>&1 &
+node httpwsd.js --log=HTTP > "./logs/${logname}node.log" 2>&1 8>&- 9>&- &
 serverpid=$!
+echo "$serverpid" > "$pidfile"
 
 # wait for server to be ready
 echo "Waiting for server to be ready..."
 MAX_RETRIES=150
 RETRY_COUNT=0
-while ! curl -s http://localhost:8124/favicon.png > /dev/null; do
+while ! curl -s "http://localhost:$ATOMPM_PORT/favicon.png" > /dev/null; do
     RETRY_COUNT=$((RETRY_COUNT+1))
     if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
         echo "Server failed to start after 30 seconds"
@@ -278,12 +331,13 @@ fi
 
 #run mt script
 echo "Starting model transformation script..."
-python3 mt/main.py > "./logs/${logname}python.log" 2>&1 &
+python3 mt/main.py > "./logs/${logname}python.log" 2>&1 8>&- 9>&- &
 mtpid=$!
+echo "$mtpid" >> "$pidfile"
 
 # wait until it accepts connections on its port (mt/httpd.py), up to 15s
 RETRY_COUNT=0
-while ! curl -s -o /dev/null -m 1 http://127.0.0.1:8125/; do
+while ! curl -s -o /dev/null -m 1 "http://127.0.0.1:$ATOMPM_MT_PORT/"; do
     RETRY_COUNT=$((RETRY_COUNT+1))
     if [ $RETRY_COUNT -ge 75 ] || ! kill -0 "${mtpid}" 2>/dev/null; then
         break
@@ -318,5 +372,5 @@ elif [ -n "$TEST_FILE" ]; then
 fi
 
 # Run tests; the EXIT trap stops the server, mt script and chromedriver
-"${NW_CMD[@]}" 2>&1 | tee -a "$nwlog"
+"${NW_CMD[@]}" 2>&1 8>&- 9>&- | tee -a "$nwlog" 8>&- 9>&-
 echo "Finished!"

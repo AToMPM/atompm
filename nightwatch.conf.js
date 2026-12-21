@@ -24,7 +24,7 @@ module.exports = {
     webdriver: {
         start_process: true,
         server_path: process.env.CHROMEDRIVER_PATH || require('chromedriver').path,
-        port: 4444,
+        port: Number(process.env.CHROMEDRIVER_PORT) || 4444,
         cli_args: [],
         log_path: 'logs'
     },
@@ -34,7 +34,7 @@ module.exports = {
             disable_error_log: false,
             detailed_output: true,
             output_timestamp: true,
-            launch_url: 'http://localhost:8124/atompm',
+            launch_url: `http://localhost:${process.env.ATOMPM_PORT || 8124}/atompm`,
             screenshots: {
                 enabled: true,
                 path: 'screenshots',

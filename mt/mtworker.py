@@ -5,7 +5,7 @@ See COPYING.lesser and README.md in the root of this project for full details'''
 import re, threading, json, logging
 from ws import WebSocket
 from ptcal.ptcal import PyTCoreAbstractionLayer
-from ptcal.utils import Utilities as utils
+from ptcal.utils import Utilities as utils, SERVER_HOST
 
 import traceback
 
@@ -108,7 +108,7 @@ class mtworkerThread(threading.Thread) :
 		logging.debug('WebSocket aswHttpReq')
 		return utils.httpReq(
 			method,
-			'127.0.0.1:8124',
+			SERVER_HOST,
 			uri+'?wid='+self._aswid,
 			data)
 
