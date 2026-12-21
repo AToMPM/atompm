@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { spawnSync } = require('child_process');
 
 // local wall-clock time, HH:MM:SS.mmm, matching the server log (logger.js)
 function format_time(ms) {
@@ -24,6 +25,16 @@ module.exports = {
             return;
         }
         const module = (browser.currentTest && browser.currentTest.module) || 'unknown';
+        // run_tests.sh --virtual-display: the whole screen, with the browser's
+        // own dialogs, which page screenshots leave out
+        if (process.env.VIRTUAL_DISPLAY) {
+            const dir = './screenshots/' + module;
+            fs.mkdirSync(dir, { recursive: true });
+            const shot = spawnSync('import', ['-window', 'root', dir + '/whole_screen.png'], { timeout: 10000 });
+            if (shot.error || shot.status !== 0) {
+                console.warn("No whole-screen screenshot: " + (shot.error || shot.stderr));
+            }
+        }
         browser.getLog('browser', function (logs) {
             const lines = (logs || []).map(l =>
                 format_time(l.timestamp) + " [" + (l.level && l.level.name || l.level) + "] " + l.message);

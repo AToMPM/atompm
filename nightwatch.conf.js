@@ -3,6 +3,12 @@
 *  See COPYING, COPYING.lesser, and README.md for full details
 */
 
+// Chrome looks up each typed login in Google's list of breached passwords. For a
+// match (testuser/test) it opens a "Change your password" dialog that blocks all
+// input to the page and is not in page screenshots. Google doesn't always
+// answer, so with this check on, tests fail only some of the time.
+const prefs = { 'profile.password_manager_leak_detection': false };
+
 module.exports = {
     src_folders: ['tests'],
     exclude: [
@@ -39,10 +45,12 @@ module.exports = {
                 browserName: 'chrome',
                 chromeOptions: {
                     binary: process.env.CHROME_PATH || undefined,
+                    prefs: prefs,
                     args: ['disable-gpu']
                 },
                 'goog:chromeOptions': {
                     binary: process.env.CHROME_PATH || undefined,
+                    prefs: prefs,
                     args: ['disable-gpu']
                 },
                 // keep every browser console message, for logs/<test>_browser.log
@@ -64,6 +72,25 @@ module.exports = {
                     ]
                 },
                 'goog:loggingPrefs': { browser: 'ALL' }
+            }
+        },
+
+        // run_tests.sh --virtual-display: Chrome with its window, as large as
+        // the virtual screen, so a screenshot of the screen shows its dialogs
+        run_virtual_display: {
+            extends: 'default',
+            desiredCapabilities: {
+                browserName: 'chrome',
+                'goog:chromeOptions': {
+                    args: [
+                        'ozone-platform=x11',
+                        'window-position=0,0',
+                        'window-size=1920,1200',
+                        'disable-gpu',
+                        'no-sandbox',
+                        'disable-dev-shm-usage'
+                    ]
+                }
             }
         }
     }

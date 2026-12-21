@@ -5,12 +5,16 @@ set -e
 set -o pipefail
 
 # Parse arguments
-#   ./run_tests.sh [--headless] [tests/NN_name.js] [--testcase "Testcase name"] [--repeat N]
+#   ./run_tests.sh [--headless | --virtual-display] [tests/NN_name.js] [--testcase "Testcase name"] [--repeat N]
+# --virtual-display shows Chrome's window on a virtual screen (needs xvfb and
+# ImageMagick) and, if the test fails, keeps a screenshot of that whole screen.
 # --testcase runs a single testcase of the given test file (Nightwatch only
 # runs that one; tests log in via user_utils.ensure_logged_in in beforeEach).
 # --repeat runs the test file N times, keeps the logs and screenshots of each
 # failed run under logs/repeat/<test>/run_NN/, and prints a pass/fail table.
+ARGS=("$@")
 HEADLESS=false
+VIRTUAL=false
 TEST_FILE=""
 TESTCASE=""
 REPEAT=1
@@ -18,6 +22,7 @@ REPEAT=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --headless) HEADLESS=true ;;
+        --virtual-display) VIRTUAL=true ;;
         --testcase) TESTCASE="$2"; shift ;;
         --testcase=*) TESTCASE="${1#--testcase=}" ;;
         --repeat) REPEAT="$2"; shift ;;
@@ -27,6 +32,10 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+if [ "$HEADLESS" = true ] && [ "$VIRTUAL" = true ]; then
+    echo "Use either --headless or --virtual-display."
+    exit 2
+fi
 if [ -n "$TESTCASE" ] && [ -z "$TEST_FILE" ]; then
     echo "--testcase needs a test file, e.g. ./run_tests.sh tests/06_creating_dsl.js --testcase \"Create model\""
     exit 2
@@ -40,6 +49,15 @@ if [ "$REPEAT" -gt 1 ] && [ -z "$TEST_FILE" ]; then
     exit 2
 fi
 
+# start again inside the virtual screen
+if [ "$VIRTUAL" = true ] && [ -z "${VIRTUAL_DISPLAY:-}" ]; then
+    if ! command -v xvfb-run > /dev/null || ! command -v import > /dev/null; then
+        echo "--virtual-display needs xvfb-run and ImageMagick's import (apt install xvfb imagemagick)"
+        exit 2
+    fi
+    VIRTUAL_DISPLAY=1 exec xvfb-run -a --server-args="-screen 0 1920x1200x24" "$0" "${ARGS[@]}"
+fi
+
 # Derive log prefix from test filename
 if [ -n "$TEST_FILE" ]; then
     testname="$(basename "$TEST_FILE" .js)"
@@ -51,6 +69,7 @@ fi
 if [ "$REPEAT" -gt 1 ]; then
     run_args=()
     [ "$HEADLESS" = true ] && run_args+=(--headless)
+    [ "$VIRTUAL" = true ] && run_args+=(--virtual-display)
     run_args+=("$TEST_FILE")
     [ -n "$TESTCASE" ] && run_args+=(--testcase "$TESTCASE")
 
@@ -156,16 +175,29 @@ summarize() {
         printf '%-13s%s error line(s) (%s)\n' "$(basename "$f" .log | sed "s/^$logname//"):" "$n" "$f"
         grep -iE 'error|exception|traceback' "$f" | cut -c1-240 | head -3 | sed 's/^/  /' || true
     done
+    f="logs/${logname}chromedriver.log"
+    if [ "$status" -ne 0 ] && [ -f "$f" ] && [ "$f" -nt "$runstart" ]; then
+        printf 'chromedriver: %s\n' "$f ($(du -h "$f" | cut -f1); each command sent to Chrome)"
+    fi
     echo "==="
 }
 
 cleanup() {
     local status=$?
-    [ -n "${serverpid:-}" ] && kill "$serverpid" 2>/dev/null
-    [ -n "${mtpid:-}" ] && kill "$mtpid" 2>/dev/null
+    # a server that already crashed must not stop the cleanup (set -e)
+    if [ -n "${serverpid:-}" ] && ! kill "$serverpid" 2>/dev/null; then
+        echo "Server was no longer running (see logs/${logname}node.log)."
+    fi
+    if [ -n "${mtpid:-}" ] && ! kill "$mtpid" 2>/dev/null; then
+        echo "Model transformation server was no longer running (see logs/${logname}python.log)."
+    fi
     stop_chromedriver || echo "Warning: port $CHROMEDRIVER_PORT is still in use after the run."
     if [ -n "$TEST_FILE" ]; then
         summarize "$status" | tee "logs/${logname}summary.log"
+        # large (about 20 MB for test 06); only needed to debug a failure
+        if [ "$status" -eq 0 ]; then
+            rm -f -- "logs/${logname}chromedriver.log" "screenshots/$testname/whole_screen.png"
+        fi
     fi
     rm -f -- "$runstart"
 }
@@ -260,6 +292,8 @@ NW_CMD=(./node_modules/nightwatch/bin/nightwatch)
 
 if [ "$HEADLESS" = true ]; then
     NW_CMD+=(-e run_headless)
+elif [ "$VIRTUAL" = true ]; then
+    NW_CMD+=(-e run_virtual_display)
 fi
 
 if [ -n "$TESTCASE" ]; then
