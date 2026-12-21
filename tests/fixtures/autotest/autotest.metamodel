@@ -1,0 +1,346 @@
+{
+	"types": {
+		"ClassA": [
+			{
+				"name": "test",
+				"type": "string",
+				"default": "hello"
+			}
+		],
+		"ClassB": [],
+		"ClassC": [],
+		"ClassD": [],
+		"ClassE": [
+			{
+				"name": "name",
+				"type": "string",
+				"default": "test"
+			}
+		],
+		"ClassF": [
+			{
+				"name": "name",
+				"type": "string",
+				"default": "test"
+			}
+		],
+		"ClassG": [],
+		"ClassH": [
+			{
+				"name": "name",
+				"type": "string",
+				"default": "test"
+			}
+		],
+		"ClassI": [
+			{
+				"name": "int",
+				"type": "int",
+				"default": 0
+			},
+			{
+				"name": "string",
+				"type": "string",
+				"default": "hello"
+			},
+			{
+				"name": "float",
+				"type": "float",
+				"default": 0
+			},
+			{
+				"name": "boolean",
+				"type": "boolean",
+				"default": true
+			},
+			{
+				"name": "code",
+				"type": "code",
+				"default": ""
+			},
+			{
+				"name": "file_html",
+				"type": "file<*.html>",
+				"default": ""
+			},
+			{
+				"name": "map_int_string",
+				"type": "map<int,string>"
+			},
+			{
+				"name": "list_int",
+				"type": "list<int>",
+				"default": [
+					1,
+					2
+				]
+			},
+			{
+				"name": "enum",
+				"type": "ENUM(Red,Green,Blue)"
+			},
+			{
+				"name": "enum2",
+				"type": "ENUM(Four,Five,Six,Seven)"
+			}
+		],
+		"oneToOne": [],
+		"testAssoc": [],
+		"ManyToOne": [],
+		"Containment": [],
+		"self": []
+	},
+	"constraints": [
+		{
+			"name": "noAbstractInstances",
+			"event": "pre-create",
+			"code": "false",
+			"targetType": "ClassE"
+		},
+		{
+			"name": "max-two-instances",
+			"event": "validate",
+			"targetType": "*",
+			"code": "let C_classes = getAllNodes(['/autotest/autotest/ClassC']);\nC_classes.length <= 2;"
+		}
+	],
+	"actions": [],
+	"cardinalities": {
+		"ClassA": [
+			{
+				"dir": "out",
+				"type": "testAssoc",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"ClassB": [
+			{
+				"dir": "out",
+				"type": "oneToOne",
+				"min": "1",
+				"max": "1"
+			},
+			{
+				"dir": "in",
+				"type": "testAssoc",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"ClassC": [],
+		"ClassD": [
+			{
+				"dir": "in",
+				"type": "oneToOne",
+				"min": "1",
+				"max": "1"
+			}
+		],
+		"ClassE": [
+			{
+				"dir": "out",
+				"type": "ManyToOne",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"ClassF": [
+			{
+				"dir": "in",
+				"type": "ManyToOne",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "out",
+				"type": "ManyToOne",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"ClassG": [
+			{
+				"dir": "out",
+				"type": "Containment",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"ClassH": [
+			{
+				"dir": "in",
+				"type": "Containment",
+				"min": "0",
+				"max": "Infinity"
+			},
+			{
+				"dir": "out",
+				"type": "ManyToOne",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"ClassI": [
+			{
+				"dir": "out",
+				"type": "self",
+				"min": "0",
+				"max": "Infinity"
+			},
+			{
+				"dir": "in",
+				"type": "self",
+				"min": "0",
+				"max": "Infinity"
+			}
+		],
+		"oneToOne": [
+			{
+				"dir": "in",
+				"type": "ClassB",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "out",
+				"type": "ClassD",
+				"min": "0",
+				"max": "1"
+			}
+		],
+		"testAssoc": [
+			{
+				"dir": "in",
+				"type": "ClassA",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "out",
+				"type": "ClassB",
+				"min": "0",
+				"max": "1"
+			}
+		],
+		"ManyToOne": [
+			{
+				"dir": "in",
+				"type": "ClassE",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "out",
+				"type": "ClassF",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "in",
+				"type": "ClassF",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "in",
+				"type": "ClassH",
+				"min": "0",
+				"max": "1"
+			}
+		],
+		"Containment": [
+			{
+				"dir": "in",
+				"type": "ClassG",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "out",
+				"type": "ClassH",
+				"min": "0",
+				"max": "1"
+			}
+		],
+		"self": [
+			{
+				"dir": "in",
+				"type": "ClassI",
+				"min": "0",
+				"max": "1"
+			},
+			{
+				"dir": "out",
+				"type": "ClassI",
+				"min": "0",
+				"max": "1"
+			}
+		]
+	},
+	"legalConnections": {
+		"ClassA": {
+			"ClassB": [
+				"testAssoc"
+			]
+		},
+		"ClassB": {
+			"ClassD": [
+				"oneToOne"
+			]
+		},
+		"ClassE": {
+			"ClassF": [
+				"ManyToOne"
+			]
+		},
+		"ClassF": {
+			"ClassF": [
+				"ManyToOne"
+			]
+		},
+		"ClassG": {
+			"ClassH": [
+				"Containment"
+			]
+		},
+		"ClassH": {
+			"ClassF": [
+				"ManyToOne"
+			]
+		},
+		"ClassI": {
+			"ClassI": [
+				"self"
+			]
+		}
+	},
+	"connectorTypes": {
+		"oneToOne": "visual",
+		"testAssoc": "visual",
+		"ManyToOne": "visual",
+		"Containment": "containment",
+		"self": "visual"
+	},
+	"types2parentTypes": {
+		"ClassA": [],
+		"ClassB": [],
+		"ClassC": [],
+		"ClassD": [],
+		"ClassE": [],
+		"ClassF": [
+			"ClassE"
+		],
+		"ClassG": [],
+		"ClassH": [
+			"ClassE"
+		],
+		"ClassI": [],
+		"oneToOne": [],
+		"testAssoc": [],
+		"ManyToOne": [],
+		"Containment": [],
+		"self": [],
+		"max-two-instances": []
+	}
+}

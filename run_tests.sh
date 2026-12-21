@@ -298,6 +298,11 @@ rm -rf -- users/testuser
 if [ "$testname" != 02_login_test ] && [ -n "$TEST_FILE" ]; then
     cp -r -- 'users/(default)' users/testuser
     printf %s a94a8fe5ccb19ba61c4c0873d391e987982fbbd3 > users/testuser/passwd
+    # test 07 uses the formalism and model that test 06 builds; this saved copy
+    # lets it run without 06
+    if [ "$testname" = 07_transformation_test ]; then
+        cp -r -- tests/fixtures/autotest users/testuser/autotest
+    fi
 fi
 
 #run server
