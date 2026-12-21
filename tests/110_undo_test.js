@@ -14,7 +14,7 @@ module.exports = {
         await user_utils.login(client);
     },
 
-    'Check undo of deletion': async function (client) {
+    'Check undo and redo of deletion': async function (client) {
         let filename = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
         model_utils.load_toolbar(client, [filename]);
 
@@ -37,6 +37,16 @@ module.exports = {
         client.waitForElementPresent(undoBtn, 2000, "Check for undo button...");
         client.click(undoBtn);
         client.waitForElementPresent(class_div, 1000, "Class restored");
+
+        //REDO
+        let redoBtn = "#\\/Toolbars\\/MainMenu\\/MainMenu\\.buttons\\.model\\/redo";
+        client.waitForElementPresent(redoBtn, 2000, "Check for redo button...");
+        client.click(redoBtn);
+        client.waitForElementNotPresent(class_div, 1000, "Class deleted again by redo");
+
+        //UNDO THE REDO
+        client.click(undoBtn);
+        client.waitForElementPresent(class_div, 1000, "Class restored for second time");
 
         //SECOND DELETE
         await canvas_utils.delete_element(client, class_div);
