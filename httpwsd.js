@@ -10,6 +10,7 @@ const _cp = require('child_process'),
 	_url = require('url'),
 	_duri = require('./___dataurize'),
 	_fspp = require('./___fs++'),
+	_path = require('path'),
 	logger = require('./logger'),
 	_utils = require('./utils');
 const session_manager = require("./session_manager");
@@ -336,16 +337,13 @@ let httpserver = _http.createServer(
                                      __respond(resp,200);
                              },
                          deletef  = 
-                             function(response)
+                             function(err)
                              {
-                                 var newname = userdir+'_Trash_/'+folder+fname;
-                                 if (_fs.existsSync(newname)) {
-                                     if (url.pathname.match(/\.folder$/)) {
-                                         _fspp.deleteFolderRecursive(newname);
-                                     } else {
-                                         _fs.unlink(newname);
-                                     }
-                                 }
+                                 if( err )
+                                     return ondelete(err);
+                                 // a file already in the trash is replaced by mv
+                                 if (url.pathname.match(/\.folder$/))
+                                     _fspp.deleteFolderRecursive(userdir+'_Trash_/'+folder+fname);
                                  _fspp.mv(userdir+folder+fname,userdir+'_Trash_/'+folder,ondelete);
                              };
                     _fs.exists(userdir+'_Trash_/'+folder,
@@ -399,46 +397,27 @@ let httpserver = _http.createServer(
 				req.addListener("end", 
                     function() {
                         data = _utils.jsonp(data);
-                        if (data.match(/^\//)) {
-                            // move
-                            var matches  = url.pathname.match(/^\/(.*?)\/(.*\/)?(.*)\.(file|folder)$/),
-                                username = matches[1],
-                                folder = matches[2] || '',
-                                fname 	 = matches[3],
-                                userdir	 = './users/'+username,
-                                onmove = 
-                                     function(err, stdout, stderr)
-                                     {
-                                         if( err )
-                                             __respond(resp,500,String(err));
-                                         else
-                                             __respond(resp,200);
-                                     };
-                                if (_fs.existsSync(userdir+data+fname)) {
-                                    if (url.pathname.match(/\.folder$/)) {
-                                         _fspp.deleteFolderRecursive(userdir+data+fname);
-                                     } else {
-                                         _fs.unlink(newname);
-                                     }
-                                }
-                            _fspp.mv(userdir+"/"+folder+fname,userdir+data,onmove);
-                        } else {
-                            // rename
-                            var matches  = url.pathname.match(/^\/(.*?)\/(.*\/)?(.*)\.(file|folder)$/),
-                                username = matches[1],
-                                folder = matches[2] || '',
-                                fname 	 = matches[3],
-                                userdir	 = './users/'+username+'/',
-                                onrename = 
-                                     function(err, stdout, stderr)
-                                     {
-                                         if( err )
-                                             __respond(resp,500,String(err));
-                                         else
-                                             __respond(resp,200);
-                                     };
-                            _fs.rename(userdir+folder+fname,userdir+folder+data,onrename);
-                        }
+                        let matches = url.pathname.match(/^\/(.*?)\/(.*\/)?(.*)\.(file|folder)$/),
+                            userdir = './users/'+matches[1]+'/',
+                            folder = matches[2] || '',
+                            fname = matches[3],
+                            src = userdir+folder+fname,
+                            // data is a parent folder (move) or a new name (rename)
+                            dest = data.match(/^\//) ? userdir+data+fname : userdir+folder+data,
+                            onrename =
+                                function(err)
+                                {
+                                    if( err )
+                                        __respond(resp,500,String(err));
+                                    else
+                                        __respond(resp,200);
+                                };
+                        // never replace another file or folder; the same one is fine,
+                        // e.g. to change only the case of a name where case is ignored
+                        if (_fs.existsSync(src) && _fs.existsSync(dest) &&
+                            _fs.statSync(src).ino != _fs.statSync(dest).ino)
+                            return onrename(_path.basename(dest)+" already exists");
+                        _fs.rename(src,dest,onrename);
                     }
                 );
 				

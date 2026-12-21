@@ -7,7 +7,7 @@ let folder_name = "Formalisms/__LanguageSyntax__/SimpleClassDiagram";
 module.exports = {
     '@disabled': false,
     beforeEach: async function (client) {
-        await client.url(client.launch_url).pause(300);
+        await user_utils.open_atompm(client);
         mouse_tracking.track_mouse(client);
     },
 

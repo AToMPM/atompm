@@ -461,7 +461,8 @@ function save_model(client, folder_name, model_name) {
     );
 }
 
-function rename_model(client, folder_name, old_filename, new_filename) {
+// Open the load dialog in the given folder, to manage the files in it.
+function open_file_dialog(client, folder_name) {
     let load_button = "#\\2f Toolbars\\2f MainMenu\\2f MainMenu\\2e buttons\\2e model\\2f loadModel";
 
     wait_for_toolbar_button(client, load_button, "load");
@@ -469,31 +470,77 @@ function rename_model(client, folder_name, old_filename, new_filename) {
         .waitForElementPresent("#dialog_btn", 5000, "Load menu opens");
 
     navigate_to_folder(client, folder_name);
+}
 
-    let rename_file_text = "#rename_file";
-    let model_selector = "#" + fix_selector(old_filename);
-    client.elements('css selector', model_selector, function (result) {
-        if (!result.value || result.value.length === 0) {
-            client.assert.ok(false, "Could not find file with name: '" + old_filename + "'");
-        } else {
-            client.click(model_selector);
-        }
+function close_file_dialog(client) {
+    client.waitForElementPresent("#dialog_cancel_btn", 2000, "Looking for close")
+        .click("#dialog_cancel_btn")
+        .waitForElementNotPresent("#dialog_cancel_btn", 2000, "Load menu closes");
+}
 
-        client.click(rename_file_text);
-        wait_for_prompt(client, "new file name");
-        client.setAlertText(new_filename)
-            .acceptAlert()
-            // the list is redrawn once the server has renamed the file
-            .waitForElementNotPresent(model_selector, 5000, "Old file gone: " + old_filename)
-            .waitForElementPresent("#" + fix_selector(new_filename), 2000,
-                "Renamed model to: " + new_filename);
-
-        client.waitForElementPresent("#dialog_cancel_btn", 2000, "Looking for close")
-            .click("#dialog_cancel_btn")
-            .waitForElementNotPresent("#dialog_cancel_btn", 2000, "Load menu closes");
-
+// In an open file dialog: select a file, click one of the buttons below the
+// list and answer its prompt (`answer` is undefined for a yes/no question).
+// Then wait for the message with the result.
+function file_action(client, button, filename, answer, message) {
+    let file_selector = "#" + fix_selector(filename);
+    client.waitForElementPresent(file_selector, 2000, "Find file: " + filename)
+        .click(file_selector)
+        .waitForElementPresent(".fileb_icon_selected > " + file_selector, 2000,
+            "File selected: " + filename)
+        .click(button);
+    wait_for_prompt(client, button + " " + filename);
+    if (answer !== undefined) {
+        client.setAlertText(answer);
     }
-    );
+    client.acceptAlert()
+        .assert.textEquals("span.feedback", message);
+}
+
+function expect_no_file(client, filename) {
+    client.waitForElementNotPresent("#" + fix_selector(filename), 2000,
+        "No longer in this folder: " + filename);
+}
+
+function rename_file(client, old_filename, new_filename, folder_path = "/") {
+    file_action(client, "#rename_file", old_filename, new_filename,
+        "renamed " + folder_path + old_filename + " to " + folder_path + new_filename);
+    expect_no_file(client, old_filename);
+    expect_file(client, new_filename);
+}
+
+function move_file(client, filename, to_folder, folder_path = "/") {
+    file_action(client, "#move_file", filename, to_folder,
+        "moved " + folder_path + filename + " to " + to_folder);
+    expect_no_file(client, filename);
+}
+
+// Move a file to a folder that already has one with that name.
+function move_file_refused(client, filename, to_folder) {
+    file_action(client, "#move_file", filename, to_folder, filename + " already exists");
+    expect_file(client, filename);
+}
+
+function delete_file(client, filename, folder_path = "/") {
+    file_action(client, "#delete_file", filename, undefined,
+        "deleted " + folder_path + filename);
+    expect_no_file(client, filename);
+}
+
+// In an open file dialog: click one of the folder buttons, which act on the
+// folder that is open, and answer its prompt (see file_action).
+function folder_action(client, button, answer, message) {
+    client.click(button);
+    wait_for_prompt(client, button);
+    if (answer !== undefined) {
+        client.setAlertText(answer);
+    }
+    client.acceptAlert()
+        .assert.textEquals("span.feedback", message);
+    waitForFileBrowserReady(client);
+}
+
+function expect_file(client, filename) {
+    client.waitForElementPresent("#" + fix_selector(filename), 2000, "Find file: " + filename);
 }
 
 function load_multiple_models(client, fnames) {
@@ -673,7 +720,16 @@ module.exports = {
     save_model,
     load_model,
     load_multiple_models,
-    rename_model,
+    navigate_to_folder,
+    open_file_dialog,
+    close_file_dialog,
+    rename_file,
+    move_file,
+    move_file_refused,
+    delete_file,
+    folder_action,
+    expect_no_file,
+    expect_file,
     compile_model,
     load_toolbar,
     load_transformation,
