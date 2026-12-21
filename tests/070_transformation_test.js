@@ -1,4 +1,4 @@
-// Uses the formalism and model built by test 06; run_tests.sh runs 06 first if
+// Uses the formalism and model built by test 060; run_tests.sh runs 060 first if
 // needed.
 
 let user_utils = require('./user_utils');

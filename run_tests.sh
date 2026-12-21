@@ -5,7 +5,10 @@ set -e
 set -o pipefail
 
 # Parse arguments
-#   ./run_tests.sh [--headless | --virtual-display] [tests/NN_name.js] [--testcase "Testcase name"] [--repeat N]
+#   ./run_tests.sh [--headless | --virtual-display] [tests/NNN_name_test.js] [--testcase "Testcase name"] [--repeat N]
+# Without a test file, runs all of them in number order, skips the disabled
+# ones, and stops at the first failure. The numbers are spaced out to leave
+# room for new tests.
 # --virtual-display shows Chrome's window on a virtual screen (needs xvfb and
 # ImageMagick) and, if the test fails, keeps a screenshot of that whole screen.
 # --testcase runs a single testcase of the given test file (Nightwatch only
@@ -13,9 +16,9 @@ set -o pipefail
 # --repeat runs the test file N times, keeps the logs and screenshots of each
 # failed run under logs/repeat/<test>/run_NN/, and prints a pass/fail table.
 #
-# Tests 07 and 99 use what test 06 builds, so they continue with the testuser
-# that a passed run of 06 left. If another test has replaced it since, 06 runs
-# first. After changing 06, or the code it tests, run 06 again yourself.
+# Tests 070 and 080 use what test 060 builds, so they continue with the testuser
+# that a passed run of 060 left. If another test has replaced it since, 060 runs
+# first. After changing 060, or the code it tests, run 060 again yourself.
 #
 # Several checkouts can run tests at once: each run uses the first free set of
 # ports from 8124 (server), 8125 (transformations) and 4444 (chromedriver), then
@@ -47,7 +50,7 @@ if [ "$HEADLESS" = true ] && [ "$VIRTUAL" = true ]; then
     exit 2
 fi
 if [ -n "$TESTCASE" ] && [ -z "$TEST_FILE" ]; then
-    echo "--testcase needs a test file, e.g. ./run_tests.sh tests/06_creating_dsl.js --testcase \"Create model\""
+    echo "--testcase needs a test file, e.g. ./run_tests.sh tests/060_creating_dsl_test.js --testcase \"Create model\""
     exit 2
 fi
 if ! [[ "$REPEAT" =~ ^[1-9][0-9]*$ ]]; then
@@ -55,7 +58,7 @@ if ! [[ "$REPEAT" =~ ^[1-9][0-9]*$ ]]; then
     exit 2
 fi
 if [ "$REPEAT" -gt 1 ] && [ -z "$TEST_FILE" ]; then
-    echo "--repeat needs a test file, e.g. ./run_tests.sh --headless tests/03_model_test.js --repeat 10"
+    echo "--repeat needs a test file, e.g. ./run_tests.sh --headless tests/030_model_test.js --repeat 10"
     exit 2
 fi
 
@@ -68,19 +71,48 @@ if [ "$VIRTUAL" = true ] && [ -z "${VIRTUAL_DISPLAY:-}" ]; then
     VIRTUAL_DISPLAY=1 exec xvfb-run -a --server-args="-screen 0 1920x1200x24" "$0" "${ARGS[@]}"
 fi
 
-# Derive log prefix from test filename
-if [ -n "$TEST_FILE" ]; then
-    testname="$(basename "$TEST_FILE" .js)"
-    logname="${testname}_"
-else
-    logname=""
+mode_args=()
+[ "$HEADLESS" = true ] && mode_args+=(--headless)
+[ "$VIRTUAL" = true ] && mode_args+=(--virtual-display)
+
+if [ -z "$TEST_FILE" ]; then
+    trap 'echo; echo "Interrupted."; exit 130' INT
+    results=()
+    failed=""
+    for file in tests/[0-9]*_test.js; do
+        if grep -qE "^ *'@disabled': *true" "$file"; then
+            results+=("$(printf '%-9s %5s  %s' disabled "" "$file")")
+            continue
+        fi
+        # in GitHub's log, fold each test's output
+        [ -n "${GITHUB_ACTIONS:-}" ] && echo "::group::$file"
+        echo "##### $file"
+        summary="logs/$(basename "$file" .js)_summary.log"
+        rm -f -- "$summary"
+        start=$SECONDS
+        if "$0" "${mode_args[@]}" "$file"; then result=PASS; else result=FAIL; failed="$file"; fi
+        [ -n "${GITHUB_ACTIONS:-}" ] && echo "::endgroup::"
+        results+=("$(printf '%-9s %4ss  %s' "$result" "$((SECONDS - start))" "$file")")
+        [ -z "$failed" ] || break
+    done
+
+    # again, as it is in the folded output there
+    if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$failed" ] && [ -f "$summary" ]; then
+        cat "$summary"
+    fi
+    echo
+    echo "=== All tests: $([ -z "$failed" ] && echo PASSED || echo "FAILED, stopped at $failed")"
+    printf '%s\n' "${results[@]}"
+    [ -z "$failed" ]
+    exit
 fi
 
+# Derive log prefix from test filename
+testname="$(basename "$TEST_FILE" .js)"
+logname="${testname}_"
+
 if [ "$REPEAT" -gt 1 ]; then
-    run_args=()
-    [ "$HEADLESS" = true ] && run_args+=(--headless)
-    [ "$VIRTUAL" = true ] && run_args+=(--virtual-display)
-    run_args+=("$TEST_FILE")
+    run_args=("${mode_args[@]}" "$TEST_FILE")
     [ -n "$TESTCASE" ] && run_args+=(--testcase "$TESTCASE")
 
     keepdir="logs/repeat/$testname"
@@ -122,17 +154,14 @@ if [ "$REPEAT" -gt 1 ]; then
     exit $((failures > 0))
 fi
 
-# in the testuser that a passed run of test 06 leaves
-built_by_06="users/testuser/.built_by_test_06"
-needs_06=false
-case "${testname:-}" in 07_transformation_test|99_ecore_toolbar_test) needs_06=true ;; esac
-if [ "$needs_06" = true ] && [ ! -f "$built_by_06" ]; then
-    echo "$testname uses what test 06 builds: running test 06 first."
-    run_args=()
-    [ "$HEADLESS" = true ] && run_args+=(--headless)
-    [ "$VIRTUAL" = true ] && run_args+=(--virtual-display)
-    if ! "$0" "${run_args[@]}" tests/06_creating_dsl.js; then
-        echo "Test 06 failed, so $testname was not run."
+# in the testuser that a passed run of test 060 leaves
+built_by_060="users/testuser/.built_by_test_060"
+needs_060=false
+case "$testname" in 070_transformation_test|080_ecore_toolbar_test) needs_060=true ;; esac
+if [ "$needs_060" = true ] && [ ! -f "$built_by_060" ]; then
+    echo "$testname uses what test 060 builds: running test 060 first."
+    if ! "$0" "${mode_args[@]}" tests/060_creating_dsl_test.js; then
+        echo "Test 060 failed, so $testname was not run."
         exit 1
     fi
 fi
@@ -277,15 +306,13 @@ cleanup() {
         echo "Model transformation server was no longer running (see logs/${logname}python.log)."
     fi
     stop_chromedriver || echo "Warning: port $CHROMEDRIVER_PORT is still in use after the run."
-    if [ -n "$TEST_FILE" ]; then
-        summarize "$status" | tee "logs/${logname}summary.log"
-        # large (about 20 MB for test 06); only needed to debug a failure
-        if [ "$status" -eq 0 ]; then
-            rm -f -- "logs/${logname}chromedriver.log" "screenshots/$testname/whole_screen.png"
-        fi
+    summarize "$status" | tee "logs/${logname}summary.log"
+    # large (about 20 MB for test 060); only needed to debug a failure
+    if [ "$status" -eq 0 ]; then
+        rm -f -- "logs/${logname}chromedriver.log" "screenshots/$testname/whole_screen.png"
     fi
-    if [ "$status" -eq 0 ] && [ "${testname:-}" = 06_creating_dsl ] && [ -z "$TESTCASE" ]; then
-        touch "$built_by_06"
+    if [ "$status" -eq 0 ] && [ "$testname" = 060_creating_dsl_test ] && [ -z "$TESTCASE" ]; then
+        touch "$built_by_060"
     fi
     rm -f -- "$runstart" "$pidfile"
 }
@@ -300,10 +327,10 @@ chrome_bin="${CHROME_PATH:-$(command -v google-chrome chromium chromium-browser 
     echo "commit:       $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet HEAD 2>/dev/null || echo ' (uncommitted changes)')"
     echo "chromedriver: $("$chromedriver_bin" --version 2>/dev/null || echo "not found ($chromedriver_bin)")"
     echo "chrome:       $("$chrome_bin" --version 2>/dev/null || echo "not found ($chrome_bin)")"
-    if [ "$testname" = 02_login_test ] || [ -z "$TEST_FILE" ]; then
-        echo "testuser:     none (test 02 signs up)"
-    elif [ "$needs_06" = true ]; then
-        echo "testuser:     as test 06 left it"
+    if [ "$testname" = 020_login_test ]; then
+        echo "testuser:     none (test 020 signs up)"
+    elif [ "$needs_060" = true ]; then
+        echo "testuser:     as test 060 left it"
     else
         echo "testuser:     fresh copy of users/(default)"
     fi
@@ -313,15 +340,15 @@ chrome_bin="${CHROME_PATH:-$(command -v google-chrome chromium chromium-browser 
 
 trap cleanup EXIT
 
-# Start each test file from the users/ CI has: no testuser before test 02
-# (and before a run of all files), which creates it through the sign-up form;
-# for the others, testuser as sign-up creates it: a copy of users/(default)
-# plus passwd, the SHA-1 of the password 'test'. The run's testuser is left
-# in place to inspect until the next run.
-if [ "$needs_06" = false ]; then
+# Start each test file from the users/ CI has: no testuser before test 020,
+# which creates it through the sign-up form; for the others, testuser as
+# sign-up creates it: a copy of users/(default) plus passwd, the SHA-1 of the
+# password 'test'. The run's testuser is left in place to inspect until the
+# next run.
+if [ "$needs_060" = false ]; then
     rm -rf -- users/testuser
 fi
-if [ "$needs_06" = false ] && [ "$testname" != 02_login_test ] && [ -n "$TEST_FILE" ]; then
+if [ "$needs_060" = false ] && [ "$testname" != 020_login_test ]; then
     cp -r -- 'users/(default)' users/testuser
     printf %s a94a8fe5ccb19ba61c4c0873d391e987982fbbd3 > users/testuser/passwd
 fi
@@ -393,7 +420,7 @@ fi
 
 if [ -n "$TESTCASE" ]; then
     NW_CMD+=(--test "$TEST_FILE" --testcase "$TESTCASE")
-elif [ -n "$TEST_FILE" ]; then
+else
     NW_CMD+=("$TEST_FILE")
 fi
 

@@ -1,5 +1,5 @@
-// Exports the metamodel and the model built by test 06 to Ecore, with the
-// buttons of the Ecore toolbar. run_tests.sh runs 06 first if needed.
+// Exports the metamodel and the model built by test 060 to Ecore, with the
+// buttons of the Ecore toolbar. run_tests.sh runs 060 first if needed.
 
 const fs = require('fs');
 const user_utils = require('./user_utils');

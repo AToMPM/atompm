@@ -14,13 +14,23 @@ Follow the tool's documentation for setting up a new project and importing AToMP
 Currently, there is no style guide for AToMPM code. In the future, the [Prettier](https://prettier.io/) tool will most likely be used.
 
 ## Testing
-The tests in `tests/` control AToMPM through a Chrome browser. Run one test file at a time with:
+The tests in `tests/` control AToMPM through a Chrome browser. Run all of them in number order, stopping at the first failure, with:
 
 ```bash
-./run_tests.sh --headless tests/03_model_test.js
+./run_tests.sh --headless
 ```
 
-The script starts the AToMPM server, the model transformation server and chromedriver, and stops them at the end. It replaces `users/testuser` with a fresh copy at the start of each run.
+Or run one test file:
+
+```bash
+./run_tests.sh --headless tests/030_model_test.js
+```
+
+The script starts the AToMPM server, the model transformation server and chromedriver, and stops them at the end. It replaces `users/testuser` with a fresh copy at the start of each test file.
+
+Tests 070 and 080 use what test 060 builds, so they continue with the `testuser` that a passed run of 060 left, or run 060 first. After changing test 060 or the code it tests, run it again yourself.
+
+The test numbers are spaced out to leave room for new tests. A new `tests/NNN_name_test.js` is picked up automatically, also in CI.
 
 * Without `--headless`, the browser window is shown. The screen resolution must then be high, as elements cannot be placed off-screen.
 * `--repeat N` runs the test file N times and prints a table of the results.
