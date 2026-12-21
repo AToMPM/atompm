@@ -1,6 +1,5 @@
-// Uses the formalism and model built by test 06. run_tests.sh copies them from
-// tests/fixtures/autotest; if test 06 changes what it builds, update that folder
-// from users/testuser/autotest after a run of 06.
+// Uses the formalism and model built by test 060; run_tests.sh runs 060 first if
+// needed.
 
 let user_utils = require('./user_utils');
 let canvas_utils = require('./canvas_utils');

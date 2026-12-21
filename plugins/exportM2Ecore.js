@@ -14,6 +14,18 @@ const _mmmk = require("../mmmk");
 const _fs = _do.convert(require('fs'), ['readFile', 'writeFile', 'readdir']);
 const _fspp	= _do.convert(require('../___fs++'), ['mkdirs']);
 
+// Text as it has to be written inside an XML attribute or element.
+function escapeXml(value) {
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    return text.replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/\r/g, '&#13;')
+        .replace(/\n/g, '&#10;')
+        .replace(/\t/g, '&#9;');
+}
+
 module.exports = {
     'interfaces'
 :
@@ -99,8 +111,10 @@ module.exports = {
                          **/
                         function setRoot() {
                             listRoots = hasRoot();
-                            if (listRoots.length == 1)
+                            if (listRoots.length == 1) {
                                 root = createNode(listRoots[0]);
+                                root.name = findType(listRoots[0]);
+                            }
                             else
                                 root = createRootClass(listRoots);
                         }
@@ -136,8 +150,10 @@ module.exports = {
                             var keys = Object.keys(elem);
                             remove(keys, "$type");
                             var attr = [];
-                            for (var i = 0; i < keys.length; i++)
-                                attr.push(findAttribute(keys[i], identifier));
+                            for (var i = 0; i < keys.length; i++) {
+                                if (isExported(keys[i], identifier))
+                                    attr.push(findAttribute(keys[i], identifier));
+                            }
                             node.attributes = attr;
                             node.contain = findContained(identifier);
                             return node;
@@ -174,14 +190,19 @@ module.exports = {
                             var attr = {};
                             attr.name = key;
                             attr.value = as.nodes[keyDest][key].value;
-                            var attrType = as.nodes[keyDest][key].type;
-                            if (attr.value != undefined && attr.value.length > 0) {
-                                if (attrType.startsWith("list"))
-                                    attr.list = true;
-                                else
-                                    attr.list = false;
-                            }
+                            attr.list = Array.isArray(attr.value);
                             return attr;
+                        }
+
+
+                        /**
+                         This function returns true if the attribute has to be written: it has a
+                         value, and isn't a map. exportMM2Ecore declares maps as transient, which
+                         means that they are not saved in the model's file.
+                         **/
+                        function isExported(key, keyDest) {
+                            var attr = as.nodes[keyDest][key];
+                            return attr.value != undefined && !attr.type.startsWith("map");
                         }
 
 
@@ -205,9 +226,8 @@ module.exports = {
                                     var keys = Object.keys(as.nodes[keyDest]);
                                     remove(keys, "$type");
                                     for (var i = 0; i < keys.length; i++) {
-                                        var attr = findAttribute(keys[i], keyDest);
-                                        if (attr.value != undefined && attr.value.length > 0)
-                                            elem.attributes.push(attr);
+                                        if (isExported(keys[i], keyDest))
+                                            elem.attributes.push(findAttribute(keys[i], keyDest));
                                     }
                                     var contain = [];
                                     if (!isInRoot(keyDest) && nodeKey != keyDest)
@@ -279,7 +299,7 @@ module.exports = {
                                 if (attr.list)
                                     listAttr += writeListAttribute(attr.value, attr.name, deep + 2);
                                 else
-                                    attribut += ' ' + attr.name + '="' + attr.value + '"';
+                                    attribut += ' ' + attr.name + '="' + escapeXml(attr.value) + '"';
                             }
                             attribut += '> \n' + listAttr;
                             return attribut;
@@ -292,7 +312,7 @@ module.exports = {
                         function writeListAttribute(list, name, deep) {
                             var liste = '';
                             for (var i = 0; i < list.length; i++)
-                                liste += space(deep) + '<' + name + '>' + list[i] + '</' + name + '> \n';
+                                liste += space(deep) + '<' + name + '>' + escapeXml(list[i]) + '</' + name + '> \n';
                             return liste;
                         }
 
