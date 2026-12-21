@@ -92,7 +92,7 @@ function save_model(client, folder_name, model_name) {
             }
             const actions = this.actions({ async: false });
             return actions
-                .move({ 'origin': save_ele })
+                .move({ 'origin': save_ele, 'duration': 20 })
                 .click();
         })
         // logged after the click, so the lookups don't delay it

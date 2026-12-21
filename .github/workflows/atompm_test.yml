@@ -97,19 +97,19 @@ jobs:
       run: |
         ./run_tests.sh --headless ./tests/06_creating_dsl.js
 
+    - name: run test 07_transformation_test
+      run: |
+        ./run_tests.sh --headless ./tests/07_transformation_test.js
+
+    - name: run test 09_missing_files
+      run: |
+        ./run_tests.sh --headless ./tests/09_missing_files.js
+
+    - name: run test 10_undo_test
+      run: |
+        ./run_tests.sh --headless ./tests/10_undo_test.js
+
     # disabled tests: uncomment the step when the test is re-enabled
-#    - name: run test 07_transformation_test
-#      run: |
-#        ./run_tests.sh --headless ./tests/07_transformation_test.js
-
-#    - name: run test 09_missing_files
-#      run: |
-#        ./run_tests.sh --headless ./tests/09_missing_files.js
-
-#    - name: run test 10_undo_test
-#      run: |
-#        ./run_tests.sh --headless ./tests/10_undo_test.js
-
 #    - name: run test 11_collab_test
 #      run: |
 #        ./run_tests.sh --headless ./tests/11_collab_test.js

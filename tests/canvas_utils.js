@@ -2,6 +2,9 @@
 
 const div_utils = require('./div_utils');
 
+// Length of each mouse move in ms; WebDriver's default is 100.
+const MOVE_MS = 20;
+
 function create_class(client, x, y, i, element_type) {
 
     let class_div;
@@ -17,7 +20,7 @@ function create_class(client, x, y, i, element_type) {
     client.perform(function () {
         const actions = this.actions({ async: false });
         return actions
-            .move({ 'origin': 'viewport', 'x': x, 'y': y })
+            .move({ 'origin': 'viewport', 'x': x, 'y': y, 'duration': MOVE_MS })
             .press(2)
             .pause(20)
             .release(2);
@@ -66,9 +69,9 @@ function create_assoc(client, start_div, end_div, relation_div, offset, offset2)
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
-                .move({ 'origin': start, "x": offset[0], "y": offset[1] })
+                .move({ 'origin': start, "x": offset[0], "y": offset[1], 'duration': MOVE_MS })
                 .press(2)
-                .move({ 'origin': end, "x": offset2[0], "y": offset2[1] })
+                .move({ 'origin': end, "x": offset2[0], "y": offset2[1], 'duration': MOVE_MS })
                 .release(2)
         })
 
@@ -125,12 +128,12 @@ function move_element(client, from_div, to_div, from_offset, to_offset) {
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
-                .move({ "origin": start, "x": from_offset[0], "y": from_offset[1] })
+                .move({ "origin": start, "x": from_offset[0], "y": from_offset[1], 'duration': MOVE_MS })
                 .click(0)
                 .pause(20)
                 .press(0)
                 .pause(20)
-                .move({ "origin": end, "x": to_offset[0], "y": to_offset[1] })
+                .move({ "origin": end, "x": to_offset[0], "y": to_offset[1], 'duration': MOVE_MS })
                 .pause(20)
                 .release(0)
 
@@ -179,7 +182,7 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
-                .move({ 'origin': ele, "x": offset[0], "y": offset[1] })
+                .move({ 'origin': ele, "x": offset[0], "y": offset[1], 'duration': MOVE_MS })
                 .click();
         })
         // logged after the click, so the lookup doesn't delay it; compare
@@ -245,7 +248,7 @@ function delete_element(client, element) {
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
-                .move({ 'origin': ele })
+                .move({ 'origin': ele, 'duration': MOVE_MS })
                 .click()
         })
         .pause(200)
@@ -269,7 +272,7 @@ function hit_control_element(client, element) {
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
-                .move({ 'origin': ele })
+                .move({ 'origin': ele, 'duration': MOVE_MS })
                 .click()
         })
         .pause(200)

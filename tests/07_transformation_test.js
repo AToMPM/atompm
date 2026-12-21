@@ -1,4 +1,6 @@
-//NOTE: REQUIRES DSL FROM PREVIOUS TEST
+// Uses the formalism and model built by test 06. run_tests.sh copies them from
+// tests/fixtures/autotest; if test 06 changes what it builds, update that folder
+// from users/testuser/autotest after a run of 06.
 
 let user_utils = require('./user_utils');
 let canvas_utils = require('./canvas_utils');
@@ -10,12 +12,9 @@ let rule_toolbars = [
     "/autotest/autotest.defaultIcons.pattern.metamodel"
 ];
 
-// TODO: temporarily disable this test for CI and local runs; re-enable after fixing flakiness
 module.exports = {
-    '@disabled': true,
-
     beforeEach: async function (client) {
-        await client.url(client.launch_url).pause(300);
+        await user_utils.open_atompm(client);
         mouse_tracking.track_mouse(client);
     },
 
@@ -219,7 +218,7 @@ module.exports = {
         client.click(run_button);
 
         let created_D_1 = "#\\2f autotest\\2f autotest\\2e defaultIcons\\2f ClassDIcon\\2f 15\\2e instance";
-        let created_D_2 = "#\\2f autotest\\2f autotest\\2e defaultIcons\\2f ClassDIcon\\2f 15\\2e instance";
+        let created_D_2 = "#\\2f autotest\\2f autotest\\2e defaultIcons\\2f ClassDIcon\\2f 16\\2e instance";
         client.waitForElementPresent(created_D_1, 5000, "First D element created");
         client.waitForElementPresent(created_D_2, 5000, "Second D element created");
 
