@@ -102,23 +102,14 @@ exports.findfiles =
 
 
 
-/* NOTE :: in MS-DOS mkdir, trying to make an already existing directory 
-			  triggers an error which we ignore */
+/* make a directory and any missing parents; one that already exists is fine */
 exports.mkdirs =
 	function(dir,callback)
 	{
 		//guard against injection
 		dir = dir.split(';')[0];
 
-		let split_dir = dir.split('/'),
-			curr_dir = '';
-		for (let i in split_dir) {
-			curr_dir += split_dir[i] + '/';
-			if (!_fs.existsSync(curr_dir)) {
-				_fs.mkdir(curr_dir, 484, function(err) {if (err) {if (err.code != 'EEXIST') callback(err);}});
-			}
-		}
-		callback();
+		_fs.mkdir(dir, {recursive: true, mode: 0o744}, function(err) {callback(err);});
 	};
 
 

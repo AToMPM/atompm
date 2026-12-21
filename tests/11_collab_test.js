@@ -5,7 +5,8 @@
  */
 
 let user_utils = require('./user_utils');
-let model_building_utils = require('./model_building_utils');
+let canvas_utils = require('./canvas_utils');
+let model_utils = require('./model_utils');
 let mouse_tracking = require('./mouse_tracking.js');
 const div_utils = require("./div_utils");
 
@@ -68,7 +69,7 @@ module.exports = {
         // SimpleClassDiagram is a stand-in for the MindMap
         // as the MindMap formalism is not available for newly-created users
         let filename = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
-        model_building_utils.load_toolbar(client, [filename]);
+        model_utils.load_toolbar(client, [filename]);
 
         client.pause(500);
 
@@ -85,7 +86,7 @@ module.exports = {
 
         let start_x = 50;
         let start_y = 200;
-        first_class_div = model_building_utils.create_class(client, start_x, start_y, 0);
+        first_class_div = canvas_utils.create_class(client, start_x, start_y, 0);
 
         client.pause(500);
 
@@ -96,12 +97,12 @@ module.exports = {
         let attrs = {};
 
         attrs[name_field] = class_name;
-        model_building_utils.set_attribs(client, 0, attrs);
+        canvas_utils.set_attribs(client, 0, attrs);
 
         //SAVE MODEL
         let model_name = "collab.model";
         let folder_name = "collab";
-        model_building_utils.save_model(client, folder_name, model_name);
+        model_utils.save_model(client, folder_name, model_name);
 
         //==========================================================
         client.verify.ok(true, 'Step 3a: Client B joins through screen sharing');
@@ -172,14 +173,14 @@ module.exports = {
 
         attrs = {};
         attrs[name_field] = "MainTopic";
-        model_building_utils.set_attribs(client, 0, attrs);
+        canvas_utils.set_attribs(client, 0, attrs);
         client.pause(300);
 
         //==========================================================
         client.verify.ok(true, 'Step 5: Client A creates second instance');
         start_x = 300;
         start_y = 200;
-        second_class_div = model_building_utils.create_class(client, start_x, start_y, 1);
+        second_class_div = canvas_utils.create_class(client, start_x, start_y, 1);
         client.pause(300);
 
         //==========================================================
@@ -190,25 +191,25 @@ module.exports = {
         let offset = [3, 5];
         let offset2 = [4, 5];
 
-        model_building_utils.deselect_all(client);
-        model_building_utils.create_assoc(client, first_class_div, second_class_div, assoc_relation, offset, offset2);
+        canvas_utils.deselect_all(client);
+        canvas_utils.create_assoc(client, first_class_div, second_class_div, assoc_relation, offset, offset2);
         client.pause(300);
 
         //==========================================================
         client.verify.ok(true, 'Step 7: Client A moves the second element');
-        model_building_utils.move_element(client, second_class_div, second_class_div, [-60, -60], [60, 60]);
+        canvas_utils.move_element(client, second_class_div, second_class_div, [-60, -60], [60, 60]);
         client.pause(300);
 
         //==========================================================
         client.verify.ok(true, 'Step 8: Client A deletes the second instance');
-        model_building_utils.delete_element(client, first_class_div);
+        canvas_utils.delete_element(client, first_class_div);
         client.pause(300);
 
         //==========================================================
         client.verify.ok(true, 'Step 9: Client A switches concrete syntax');
         // NOTE: This invalidates the divs of the created elements!
         let toolbar_filename = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.defaultIcons.metamodel';
-        model_building_utils.load_toolbar(client, [toolbar_filename]);
+        model_utils.load_toolbar(client, [toolbar_filename]);
         client.pause(300);
 
         //==========================================================

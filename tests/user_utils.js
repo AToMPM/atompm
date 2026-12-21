@@ -17,6 +17,26 @@ async function wait_for_login_reply(client, error_div, timeout) {
     return error_text;
 }
 
+// Open AToMPM and wait until the page is ready to use: either the login
+// screen is shown, or the main menu and the toolbars that a new user's
+// preferences load ('autoloaded-toolbars' in users/(default)/prefs).
+async function open_atompm(client) {
+    const toolbars = ['MainMenu/MainMenu', 'CompileMenu/CompileMenu',
+        'TransformationController/TransformationController',
+        'TransformationEditor/TransformationEditor'
+    ].map(name => '/Toolbars/' + name + '.buttons.model')
+        .concat('/Formalisms/Workflows/Workflow.buttons.model');
+
+    await client.url(client.launch_url);
+    await client.waitUntil(async function () {
+        return await client.execute(function (toolbars) {
+            const login = document.getElementById('div_login');
+            return (!!login && getComputedStyle(login).display !== 'none')
+                || toolbars.every(id => document.getElementById('div_toolbar_' + id));
+        }, [toolbars]);
+    }, 10000, 20, 'AToMPM page not ready');
+}
+
 // Try to log in through the login form. If the user exists with this
 // password, this logs them in. Returns false only if the server reports
 // that the user doesn't exist.
@@ -85,6 +105,7 @@ async function ensure_logged_in(client, username, pass) {
 
 module.exports = {
     '@disabled': true,
+    open_atompm,
     user_exists,
     create_user,
     login,
