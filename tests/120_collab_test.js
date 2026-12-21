@@ -105,8 +105,7 @@ module.exports = {
                 links[link] = result.value;
             });
         }
-        // the "copy" buttons have the same id as "ok", but also a title
-        client.click("#dialog_btn:not([title])")
+        client.click("#dialog_btn")
             .waitForElementNotPresent("#dialog_btn", 2000, "Share dialog closes");
 
         join(client, 'B', 'screenShareLink');

@@ -137,7 +137,7 @@ WindowManagement = function(){
 				elements.push(screenShareLink);
 
 				let screenShareCopyBtn = $('<button class="okbutton">');
-				screenShareCopyBtn.attr("id", "dialog_btn");
+				screenShareCopyBtn.attr("id", "screenShareCopyBtn");
 				screenShareCopyBtn.attr("title", "copy to clipboard");
 				screenShareCopyBtn.html('copy');
 				screenShareCopyBtn.click( function (ev) {
@@ -159,7 +159,7 @@ WindowManagement = function(){
 				elements.push(modelShareLink);
 
 				let modelShareCopyBtn = $('<button class="okbutton">');
-				modelShareCopyBtn.attr("id", "dialog_btn");
+				modelShareCopyBtn.attr("id", "modelShareCopyBtn");
 				modelShareCopyBtn.attr("title", "copy to clipboard");
 				modelShareCopyBtn.html('copy');
 				modelShareCopyBtn.click( function (ev) {
