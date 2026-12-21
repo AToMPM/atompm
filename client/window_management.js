@@ -107,6 +107,20 @@ WindowManagement = function(){
         HttpUtils.httpReq("GET", "https://api.github.com/repos/AToMPM/atompm/releases/latest", null, create_about);
 	};
 
+	/* Copy text to the clipboard. Browsers only provide navigator.clipboard on
+	   https pages and on localhost; elsewhere, copy from a temporary text field. */
+	function copyText(text) {
+		if (navigator.clipboard) {
+			navigator.clipboard.writeText(text);
+			return;
+		}
+		let field = $('<textarea>').val(text).css({'position': 'fixed', 'top': 0, 'opacity': 0});
+		$(document.body).append(field);
+		field[0].select();
+		document.execCommand('copy');
+		field.remove();
+	}
+
 	this.showCollabDialog = function () {
 
 		let create_collab = function (status, data) {
@@ -141,7 +155,7 @@ WindowManagement = function(){
 				screenShareCopyBtn.attr("title", "copy to clipboard");
 				screenShareCopyBtn.html('copy');
 				screenShareCopyBtn.click( function (ev) {
-					navigator.clipboard.writeText(data['screenShare']);
+					copyText(data['screenShare']);
 				});
 				elements.push(screenShareCopyBtn);
 			}
@@ -163,7 +177,7 @@ WindowManagement = function(){
 				modelShareCopyBtn.attr("title", "copy to clipboard");
 				modelShareCopyBtn.html('copy');
 				modelShareCopyBtn.click( function (ev) {
-					navigator.clipboard.writeText(data['modelShare']);
+					copyText(data['modelShare']);
 				});
 				elements.push(modelShareCopyBtn);
 			}

@@ -76,6 +76,56 @@ function get_position(client, element, positions, name) {
     });
 }
 
+// Open the share dialog, and remember its links.
+function open_share_dialog(client) {
+    wait_for_toolbar_button(client, collab_button, "collab");
+    client.click(collab_button)
+        .waitForElementPresent("#modelShareLink > a", 2000, "Share links shown");
+    for (const link of ['screenShareLink', 'modelShareLink']) {
+        client.getAttribute("#" + link + " > a", "href", function (result) {
+            links[link] = result.value;
+        });
+    }
+}
+
+function close_share_dialog(client) {
+    client.click("#dialog_btn")
+        .waitForElementNotPresent("#dialog_btn", 2000, "Share dialog closes");
+}
+
+// Paste into the name field of A's class, compare, and cancel the edit.
+function check_clipboard(client, link) {
+    use_window(client, 'A');
+    client.click(first_class + " > text")
+        .waitForElementPresent('rect.canvas_selection', 2000, "Class selected")
+        .perform(function () {
+            return this.actions({ async: false }).sendKeys(client.Keys.INSERT);
+        })
+        .waitForElementPresent(name_field, 5000, "Editing menu opens")
+        .clearValue(name_field)
+        .click(name_field)
+        .perform(function () {
+            return this.actions({ async: false })
+                .keyDown(client.Keys.CONTROL).sendKeys('v').keyUp(client.Keys.CONTROL);
+        })
+        .getValue(name_field, function (result) {
+            client.assert.strictEqual(result.value, links[link], "Copied: " + link);
+        })
+        .click("#dialog_cancel_btn")
+        .waitForElementNotPresent("#dialog_btn", 2000, "Editing menu closes");
+    canvas_utils.deselect_all(client);
+}
+
+function check_copy_buttons(client, name) {
+    for (const link of ['screenShare', 'modelShare']) {
+        use_window(client, name);
+        open_share_dialog(client);
+        client.click("#" + link + "CopyBtn");
+        close_share_dialog(client);
+        check_clipboard(client, link + 'Link');
+    }
+}
+
 module.exports = {
     before: async function (client) {
         await user_utils.open_atompm(client);
@@ -96,17 +146,30 @@ module.exports = {
         model_utils.save_model(client, "collab", "collab.model");
     },
 
-    'B and C join through the share links': function (client) {
-        wait_for_toolbar_button(client, collab_button, "collab");
-        client.click(collab_button)
-            .waitForElementPresent("#modelShareLink > a", 2000, "Share links shown");
-        for (const link of ['screenShareLink', 'modelShareLink']) {
-            client.getAttribute("#" + link + " > a", "href", function (result) {
-                links[link] = result.value;
+    'The share links can be copied': function (client) {
+        check_copy_buttons(client, 'A');
+    },
+
+    // Browsers give http pages less access to the clipboard, except on
+    // localhost. 0.0.0.0 is also this machine, but counts as another host.
+    'The share links can be copied on another host': function (client) {
+        client.perform(function () {
+            client.openNewWindow('window');
+            remember_window(client, 'D');
+            client.url(client.launch_url.replace('localhost', '0.0.0.0'));
+        })
+            .perform(async function () {
+                await user_utils.login(client);
             });
-        }
-        client.click("#dialog_btn")
-            .waitForElementNotPresent("#dialog_btn", 2000, "Share dialog closes");
+        check_copy_buttons(client, 'D');
+        use_window(client, 'D');
+        client.closeWindow();
+        use_window(client, 'A');
+    },
+
+    'B and C join through the share links': function (client) {
+        open_share_dialog(client);
+        close_share_dialog(client);
 
         join(client, 'B', 'screenShareLink');
         join(client, 'C', 'modelShareLink');
