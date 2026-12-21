@@ -198,12 +198,14 @@ class Match(dict):
         self.local_pivots = Pivots()    # {pivot name : source node guid}
 
     def __copy__(self):
-        cpy = copy.copy(super(Match, self))
+        cpy = Match()
+        cpy.update(self)
         cpy.local_pivots = copy.copy(self.local_pivots)
         return cpy
 
     def __deepcopy__(self, memo):
-        cpy = copy.deepcopy(super(Match, self))
+        cpy = Match()
+        cpy.update(copy.deepcopy(dict(self), memo))
         cpy.local_pivots = copy.deepcopy(self.local_pivots)
         return cpy
 
@@ -288,12 +290,14 @@ class Pivots(dict):
         self.has_source_node_indices = False
 
     def __copy__(self):
-        cpy = copy.copy(super(Pivots, self))
+        cpy = Pivots()
+        cpy.update(self)
         cpy.has_source_node_indices = self.has_source_node_indices
         return cpy
 
     def __deepcopy__(self, memo):
-        cpy = copy.deepcopy(super(Pivots, self))
+        cpy = Pivots()
+        cpy.update(copy.deepcopy(dict(self), memo))
         cpy.has_source_node_indices = self.has_source_node_indices
         return cpy
 

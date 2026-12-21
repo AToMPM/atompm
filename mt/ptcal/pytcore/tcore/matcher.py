@@ -104,7 +104,7 @@ class Matcher(RulePrimitive):
                 for mapping in nacMatcher.match_iter(context=nac_pivots):
                     # Make the mapping into {...,NAClabel:graphIndex,...}
                     match = Match()
-                    match.from_mapping(mapping, graph, self.condition)
+                    match.from_mapping(mapping, graph, NAC)
                     if NAC[HC.MT_CONSTRAINT](match.to_label_mapping(graph), graph):
                         # An unbound NAC has been found: this pattern can never match
                         return
@@ -157,9 +157,9 @@ class Matcher(RulePrimitive):
                         nacMatcher = HimesisMatcher(source_graph=graph, pattern_graph=NAC, pred1=pred1, succ1=succ1)
                         for nac_mapping in nacMatcher.match_iter(context=bridgeMapping):
                             # Make the mapping into {...,NAClabel:graphIndex,...}
-                            match = Match()
-                            match.from_mapping(nac_mapping, graph, NAC)
-                            if NAC[HC.MT_CONSTRAINT](match.to_label_mapping(graph), graph):
+                            nac_match = Match()
+                            nac_match.from_mapping(nac_mapping, graph, NAC)
+                            if NAC[HC.MT_CONSTRAINT](nac_match.to_label_mapping(graph), graph):
                                 # An occurrence of the NAC is found: current mapping is not valid
                                 invalid = True
                                 break
