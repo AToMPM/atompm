@@ -1,5 +1,5 @@
 let user_utils = require('./user_utils');
-let model_building_utils = require('./model_building_utils');
+let model_utils = require('./model_utils');
 
 let fs = require('fs');
 
@@ -20,9 +20,9 @@ module.exports = {
 
 
     'Export MM test': function (client) {
-        model_building_utils.load_model(client, "autotest", "autotest.model");
+        model_utils.load_model(client, "autotest", "autotest.model");
 
-        model_building_utils.load_toolbar(client, ["Toolbars/Ecore/Export2Ecore.buttons.model"]);
+        model_utils.load_toolbar(client, ["Toolbars/Ecore/Export2Ecore.buttons.model"]);
 
         let MMbutton = "#Toolbars\\2f Ecore\\2f Export2Ecore\\2e buttons\\2e model\\2f ExportMM2Ecore";
         client.waitForElementPresent(MMbutton, 2000, "Load MM Button");
@@ -43,9 +43,9 @@ module.exports = {
     },
 
     'Export M test': function (client) {
-        model_building_utils.load_model(client, "autotest", "autotest_instance.model");
+        model_utils.load_model(client, "autotest", "autotest_instance.model");
 
-        model_building_utils.load_toolbar(client, ["Toolbars/Ecore/Export2Ecore.buttons.model"]);
+        model_utils.load_toolbar(client, ["Toolbars/Ecore/Export2Ecore.buttons.model"]);
 
         let Mbutton = "#Toolbars\\2f Ecore\\2f Export2Ecore\\2e buttons\\2e model\\2f ExportM2Ecore";
         client.waitForElementPresent(Mbutton, 2000, "Load M Button");

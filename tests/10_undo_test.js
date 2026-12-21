@@ -1,5 +1,6 @@
 let user_utils = require('./user_utils');
-let model_building_utils = require('./model_building_utils');
+let canvas_utils = require('./canvas_utils');
+let model_utils = require('./model_utils');
 const mouse_tracking = require("./mouse_tracking");
 
 module.exports = {
@@ -16,7 +17,7 @@ module.exports = {
 
     'Check undo of deletion': async function (client) {
         let filename = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
-        model_building_utils.load_toolbar(client, [filename]);
+        model_utils.load_toolbar(client, [filename]);
 
         let classIcon = "#\\/Formalisms\\/__LanguageSyntax__\\/SimpleClassDiagram\\/SimpleClassDiagram\\.umlIcons\\.metamodel\\/ClassIcon";
         client
@@ -24,10 +25,10 @@ module.exports = {
             .click(classIcon);
 
         //BUILD CLASS
-        let class_div = await model_building_utils.create_class(client, 50, 200, 0);
+        let class_div = await canvas_utils.create_class(client, 50, 200, 0);
 
         //DELETE CLASS
-        await model_building_utils.delete_element(client, class_div);
+        await canvas_utils.delete_element(client, class_div);
 
         //CHECK FOR PRESENCE
         client.waitForElementNotPresent(class_div, 1000, "Class deleted");
@@ -39,7 +40,7 @@ module.exports = {
         client.waitForElementPresent(class_div, 1000, "Class restored");
 
         //SECOND DELETE
-        await model_building_utils.delete_element(client, class_div);
+        await canvas_utils.delete_element(client, class_div);
 
         //SECOND CHECK FOR PRESENCE
         client.waitForElementNotPresent(class_div, 1000, "Class deleted for second time")

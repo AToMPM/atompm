@@ -1,5 +1,7 @@
 let user_utils = require('./user_utils');
-let model_building_utils = require('./model_building_utils');
+let canvas_utils = require('./canvas_utils');
+let model_utils = require('./model_utils');
+let page_utils = require('./page_utils');
 let mouse_tracking = require('./mouse_tracking.js');
 const div_utils = require("./div_utils");
 
@@ -135,7 +137,7 @@ module.exports = {
     'Create AS model': function (client) {
 
         let filename = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
-        model_building_utils.load_toolbar(client, [filename]);
+        model_utils.load_toolbar(client, [filename]);
 
         let classIcon = "#\\/Formalisms\\/__LanguageSyntax__\\/SimpleClassDiagram\\/SimpleClassDiagram\\.umlIcons\\.metamodel\\/ClassIcon";
         client.waitForElementPresent(classIcon, 5000, "Check for class icon...");
@@ -157,7 +159,7 @@ module.exports = {
 
         let num_classes = x_coords.length * y_coords.length;
 
-        num_elements = model_building_utils.create_classes(client, x_coords, y_coords, num_elements);
+        num_elements = canvas_utils.create_classes(client, x_coords, y_coords, num_elements);
 
         let abstract_class = 4;
 
@@ -169,7 +171,7 @@ module.exports = {
                 let class_name = "Class" + String.fromCharCode(65 + i);
                 let attrs = {};
                 attrs[name_field] = class_name;
-                model_building_utils.set_attribs(client, i, attrs);
+                canvas_utils.set_attribs(client, i, attrs);
             }
 
             // SET ATTRIBUTES
@@ -177,16 +179,16 @@ module.exports = {
             let attr_div = "#tr_attributes > td:nth-child(2) > textarea";
             let attrs = {}
             attrs[attr_div] = get_all_attrs();
-            model_building_utils.set_attribs(client, 8, attrs);
+            canvas_utils.set_attribs(client, 8, attrs);
 
             attrs[attr_div] = get_all_attrs3();
-            model_building_utils.set_attribs(client, 0, attrs);
+            canvas_utils.set_attribs(client, 0, attrs);
 
             let checkbox_div = "#tr_abstract > td:nth-child(2) > input[type=\"checkbox\"]";
             attrs = {};
             attrs[attr_div] = get_all_attrs2();
             attrs[checkbox_div] = "";
-            model_building_utils.set_attribs(client, abstract_class, attrs);
+            canvas_utils.set_attribs(client, abstract_class, attrs);
         }
 
 
@@ -211,7 +213,7 @@ module.exports = {
 
                 let inheri_relation = "#div_dialog_0 > select > option:nth-child(2)";
 
-                model_building_utils.create_assoc(client, sub, sup, inheri_relation, offset, offset2);
+                canvas_utils.create_assoc(client, sub, sup, inheri_relation, offset, offset2);
 
                 num_elements++;
             }
@@ -239,13 +241,13 @@ module.exports = {
                 if (out_card) {
                     let attrs = {};
                     attrs[cardinality_field] = JSON.stringify(out_card);
-                    model_building_utils.set_attribs(client, 0, attrs, from_ele, undefined, attrib_offset);
+                    canvas_utils.set_attribs(client, 0, attrs, from_ele, undefined, attrib_offset);
                 }
 
                 if (in_card) {
                     let attrs = {};
                     attrs[cardinality_field] = JSON.stringify(in_card);
-                    model_building_utils.set_attribs(client, 0, attrs, to_ele, undefined, attrib_offset);
+                    canvas_utils.set_attribs(client, 0, attrs, to_ele, undefined, attrib_offset);
                 }
 
                 let assoc_relation = "#div_dialog_0 > select > option:nth-child(1)";
@@ -253,7 +255,7 @@ module.exports = {
                 let offset = [3 * assoc[0], 5 * assoc[1]];
                 let offset2 = [4 * assoc[1], 5 * assoc[1]];
 
-                model_building_utils.create_assoc(client, from_ele, to_ele, assoc_relation, offset, offset2);
+                canvas_utils.create_assoc(client, from_ele, to_ele, assoc_relation, offset, offset2);
 
                 let attrs = {};
                 attrs[name_field] = name;
@@ -262,7 +264,7 @@ module.exports = {
                     attrs[contain_opt] = "";
                 }
 
-                model_building_utils.set_attribs(client, 0, attrs, assoc_div, undefined, attrib_offset);
+                canvas_utils.set_attribs(client, 0, attrs, assoc_div, undefined, attrib_offset);
 
 
 
@@ -276,7 +278,7 @@ module.exports = {
         client.waitForElementPresent(constraintIcon, 5000, "Check for constraint icon...");
         client.click(constraintIcon);
 
-        model_building_utils.create_class(client, start_x + 3 * x_diff, start_y, num_elements, constraint_type);
+        canvas_utils.create_class(client, start_x + 3 * x_diff, start_y, num_elements, constraint_type);
 
         //let pre_create_opt = "#tr_event > td:nth-child(2) > select > option:nth-child(2)";
         let code_field = "#tr_code > td:nth-child(2) > textarea";
@@ -288,23 +290,23 @@ module.exports = {
         attrs[name_field] = "max-two-instances";
         attrs[validate_choice] = "";
         attrs[code_field] = constraint_code;
-        model_building_utils.set_attribs(client, 0, attrs, constraint_div);
+        canvas_utils.set_attribs(client, 0, attrs, constraint_div);
 
         //SAVE MODEL
         let model_name = "autotest.model";
         let folder_name = "autotest";
-        model_building_utils.save_model(client, folder_name, model_name);
+        model_utils.save_model(client, folder_name, model_name);
 
 
         //COMPILE TO ASMM
         let metamodel_name = "autotest.metamodel";
-        model_building_utils.compile_model(client, "AS", folder_name, metamodel_name);
+        model_utils.compile_model(client, "AS", folder_name, metamodel_name);
     },
 
 
     'Create CS model': function (client) {
         let filename = '/Formalisms/__LanguageSyntax__/ConcreteSyntax/ConcreteSyntax.defaultIcons.metamodel';
-        model_building_utils.load_toolbar(client, [filename]);
+        model_utils.load_toolbar(client, [filename]);
 
         let classIcon = "#\\/Formalisms\\/__LanguageSyntax__\\/ConcreteSyntax\\/ConcreteSyntax\\.defaultIcons\\.metamodel\\/IconIcon";
         client.waitForElementPresent(classIcon, 5000, "Check for class icon...")
@@ -329,14 +331,14 @@ module.exports = {
 
         let num_classes = x_coords.length * y_coords.length;
 
-        num_elements = model_building_utils.create_classes(client, x_coords, y_coords, num_elements, icon_type);
+        num_elements = canvas_utils.create_classes(client, x_coords, y_coords, num_elements, icon_type);
 
         //SET NAMES FOR CLASSES
         for (let i = 0; i < num_classes; i++) {
             let class_name = "Class" + String.fromCharCode(65 + i) + "Icon";
             let attrs = {};
             attrs[name_field] = class_name;
-            model_building_utils.set_attribs(client, i, attrs, icon_type);
+            canvas_utils.set_attribs(client, i, attrs, icon_type);
         }
 
         // BUILD TEXT FOR ICONS
@@ -357,12 +359,12 @@ module.exports = {
             let attrs = {};
             attrs[textContent_field] = text;
 
-            model_building_utils.create_class(client, 20, 200, num_elements, textType);
-            model_building_utils.set_attribs(client, num_elements, attrs, textType);
+            canvas_utils.create_class(client, 20, 200, num_elements, textType);
+            canvas_utils.set_attribs(client, num_elements, attrs, textType);
 
             num_elements++;
 
-            model_building_utils.move_element(client, textDiv, iconDiv, [0, 0], [0, 40]);
+            canvas_utils.move_element(client, textDiv, iconDiv, [0, 0], [0, 40]);
 
             //inner link counts as an element
             num_elements++;
@@ -387,12 +389,12 @@ module.exports = {
             let symbolDiv = div_utils.build_div(getType(currSymbol), num_elements);
             let iconDiv = div_utils.build_div(icon_type, i);
 
-            model_building_utils.create_class(client, 20, 200, num_elements, getType(currSymbol));
-            model_building_utils.deselect_all(client);
+            canvas_utils.create_class(client, 20, 200, num_elements, getType(currSymbol));
+            canvas_utils.deselect_all(client);
 
             num_elements++;
 
-            model_building_utils.move_element(client, symbolDiv, iconDiv, [0, 0], [0, -40]);
+            canvas_utils.move_element(client, symbolDiv, iconDiv, [0, 0], [0, -40]);
 
             //inner link counts as an element
             num_elements++;
@@ -414,32 +416,32 @@ module.exports = {
         client.click(linkIcon);
 
         let num_elements_before = num_elements;
-        model_building_utils.create_classes(client, link_x_coords, link_y_coords, num_elements, linkType);
+        canvas_utils.create_classes(client, link_x_coords, link_y_coords, num_elements, linkType);
 
         //SET NAMES FOR LINKS
         for (let i = 0; i < assocs.length; i++) {
             let link_name = assocs[i][2] + "Link";
             let attrs = {};
             attrs[link_typename_field] = link_name;
-            model_building_utils.set_attribs(client, num_elements_before + i, attrs, linkType);
+            canvas_utils.set_attribs(client, num_elements_before + i, attrs, linkType);
         }
 
         //remove unneeded elements
-        model_building_utils.delete_element(client, div_utils.build_div(icon_type, 4));
+        canvas_utils.delete_element(client, div_utils.build_div(icon_type, 4));
 
-        model_building_utils.delete_element(client, div_utils.build_div(linkType, 50));
+        canvas_utils.delete_element(client, div_utils.build_div(linkType, 50));
 
 
         let folder_name = "autotest";
-        model_building_utils.save_model(client, folder_name, "autotestCS.model");
+        model_utils.save_model(client, folder_name, "autotestCS.model");
 
-        model_building_utils.compile_model(client, "CS", folder_name, "autotest.defaultIcons.metamodel");
+        model_utils.compile_model(client, "CS", folder_name, "autotest.defaultIcons.metamodel");
     },
 
     'Create model': function (client) {
 
         let test_toolbar = '/autotest/autotest.defaultIcons.metamodel';
-        model_building_utils.load_toolbar(client, [test_toolbar]);
+        model_utils.load_toolbar(client, [test_toolbar]);
 
         let class_names = [];
         for (let i = 0; i < 9; i++) {
@@ -481,13 +483,13 @@ module.exports = {
                 .click(class_btn);
 
             let class_div = class_type + class_name + "\\2f ";
-            element_map[class_name] = model_building_utils.create_class(client, coords[i][0], coords[i][1], num_elements, class_div);
+            element_map[class_name] = canvas_utils.create_class(client, coords[i][0], coords[i][1], num_elements, class_div);
 
             num_elements++;
 
         }
 
-        model_building_utils.deselect_all(client);
+        canvas_utils.deselect_all(client);
 
         // BUILD ASSOCIATIONS
         for (let assoc of assocs) {
@@ -518,17 +520,17 @@ module.exports = {
                 let offset = assoc[6];
                 let offset2 = assoc[7];
 
-                model_building_utils.create_assoc(client, from_class_div, to_class_div, undefined, offset, offset2);
+                canvas_utils.create_assoc(client, from_class_div, to_class_div, undefined, offset, offset2);
             } else {
                 // grab/drop the icons' shapes (80px above the label), not the labels:
                 // other links attach at the label centre, so pressing there grabs a
                 // link instead of the icon and the containment drag silently does nothing
-                model_building_utils.move_element(client, to_class_div, from_class_div, [0, -80], [0, -80])
+                canvas_utils.move_element(client, to_class_div, from_class_div, [0, -80], [0, -80])
             }
 
             num_elements++;
 
-            model_building_utils.deselect_all(client);
+            canvas_utils.deselect_all(client);
 
         }
 
@@ -536,7 +538,7 @@ module.exports = {
 
         //SCALE AND ROTATE TESTS
         let scale_element_div = "#\\/autotest\\/autotest\\.defaultIcons\\/ClassDIcon\\/3\\.instance";
-        model_building_utils.hit_control_element(client, scale_element_div);
+        canvas_utils.hit_control_element(client, scale_element_div);
         //client.mouseButtonClick('left').pause(300);
         //client.setValue(scale_element_div, client.Keys.CONTROL);
         //TODO: Can't send CONTROL key
@@ -551,14 +553,14 @@ module.exports = {
         let rotate_btn_div = "#rotate_btn";
         let ok_btn_div = "#ok_btn";
 
-        model_building_utils.scroll_geometry_element(client, resize_btn_div, 120, 8);
-        model_building_utils.scroll_geometry_element(client, resizeH_btn_div, -120, 4);
-        model_building_utils.scroll_geometry_element(client, resizeW_btn_div, -120, 4);
-        model_building_utils.scroll_geometry_element(client, rotate_btn_div, 120, 8);
+        canvas_utils.scroll_geometry_element(client, resize_btn_div, 120, 8);
+        canvas_utils.scroll_geometry_element(client, resizeH_btn_div, -120, 4);
+        canvas_utils.scroll_geometry_element(client, resizeW_btn_div, -120, 4);
+        canvas_utils.scroll_geometry_element(client, rotate_btn_div, 120, 8);
         client.click(ok_btn_div)
             .waitForElementNotVisible(ok_btn_div, 2000, "Geometry controls closed");
 
-        model_building_utils.deselect_all(client);
+        canvas_utils.deselect_all(client);
 
         //SET ATTRIBUTES
 
@@ -579,7 +581,7 @@ module.exports = {
         }
         //TODO: Set other attribs
         let div_suffix = " > text";
-        model_building_utils.set_attribs(client, 7, attribs, IClass, div_suffix, [5, 5]);
+        canvas_utils.set_attribs(client, 7, attribs, IClass, div_suffix, [5, 5]);
 
         //client.pause(500000)
 
@@ -588,7 +590,7 @@ module.exports = {
         let dialog_btn = "#dialog_btn";
 
         client.waitForElementPresent(verify_btn, 2000, "Find verify button");
-        model_building_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+        page_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
             "Validation reply received");
         client.waitForElementNotPresent(dialog_btn, 500, "No constraint violation");
 
@@ -597,21 +599,21 @@ module.exports = {
         let CClass_type = "#\\/autotest\\/autotest\\.defaultIcons\\/ClassCIcon\\/";
         client.click(class_btn);
 
-        model_building_utils.create_class(client, new_x, start_y, num_elements, CClass_type);
+        canvas_utils.create_class(client, new_x, start_y, num_elements, CClass_type);
         num_elements++;
-        model_building_utils.create_class(client, new_x, start_y + y_diff, num_elements, CClass_type);
+        canvas_utils.create_class(client, new_x, start_y + y_diff, num_elements, CClass_type);
 
-        model_building_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+        page_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
             "Validation reply received");
         client.waitForElementPresent(dialog_btn, 500, "Constraint violation")
             .click(dialog_btn);
 
-        model_building_utils.deselect_all(client);
+        canvas_utils.deselect_all(client);
 
 
         // SAVE INSTANCE MODEL
         let folder_name = "autotest";
-        model_building_utils.save_model(client, folder_name, "autotest_instance.model");
+        model_utils.save_model(client, folder_name, "autotest_instance.model");
 
 
     },

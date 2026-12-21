@@ -1,5 +1,5 @@
 let user_utils = require('./user_utils');
-let model_building_utils = require('./model_building_utils');
+let model_utils = require('./model_utils');
 let mouse_tracking = require('./mouse_tracking.js');
 
 let folder_name = "Formalisms/__LanguageSyntax__/SimpleClassDiagram";
@@ -17,14 +17,14 @@ module.exports = {
 
     'Compile AS': function (client) {
         let filename = 'Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagramMM.model';
-        model_building_utils.load_multiple_models(client, [filename]);
-        model_building_utils.compile_model(client, "AS", folder_name, "classDiagram.metamodel");
+        model_utils.load_multiple_models(client, [filename]);
+        model_utils.compile_model(client, "AS", folder_name, "classDiagram.metamodel");
     },
 
     'Compile CS': function (client) {
         let filename = 'Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.model';
-        model_building_utils.load_multiple_models(client, [filename]);
-        model_building_utils.compile_model(client, "CS", folder_name, "classDiagram.umlIcons.metamodel");
+        model_utils.load_multiple_models(client, [filename]);
+        model_utils.compile_model(client, "CS", folder_name, "classDiagram.umlIcons.metamodel");
     },
 
 
