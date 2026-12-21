@@ -14,6 +14,18 @@ const _mmmk = require("../mmmk");
 const _fs = _do.convert(require('fs'), ['readFile', 'writeFile', 'readdir']);
 const _fspp	= _do.convert(require('../___fs++'), ['mkdirs']);
 
+// Text as it has to be written inside an XML attribute or element.
+function escapeXml(value) {
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    return text.replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/\r/g, '&#13;')
+        .replace(/\n/g, '&#10;')
+        .replace(/\t/g, '&#9;');
+}
+
 module.exports = {
     'interfaces'
 :
@@ -72,9 +84,19 @@ module.exports = {
                             'string': 'EString',
                             'int': 'EInt',
                             'float': 'EFloat',
+                            'double': 'EDouble',
                             'boolean': 'EBoolean',
                             'code': 'EString'
                         };
+
+
+                        /**
+                         This function returns the Ecore type of an AToMPM type. Types without a
+                         counterpart in Ecore, like file<*.html>, are written as strings.
+                         **/
+                        function ecoreType(type) {
+                            return dataType[type] || 'EString';
+                        }
 
 
                         /**
@@ -284,7 +306,7 @@ module.exports = {
                             eAttribute.eenum = eenum;
                             eAttribute.map = map;
                             if (!eAttribute.complexType) {
-                                eAttribute.dataType = dataType[datatype];
+                                eAttribute.dataType = ecoreType(datatype);
                                 if (defaultValue != '')
                                     eAttribute.defaultValue = defaultValue;
                             }
@@ -314,8 +336,7 @@ module.exports = {
                          **/
                         function setListType(eAttribute, datatype) {
                             var listType = datatype.split('<')[1].split('>')[0];
-                            listType = dataType[listType];
-                            eAttribute.dataType = listType;
+                            eAttribute.dataType = ecoreType(listType);
                         }
 
 
@@ -338,7 +359,7 @@ module.exports = {
                             var eEnum = {};
                             eEnum.name = nameEnum;
                             var options = datatype.split('(')[1].split(')')[0];
-                            options = options.split(', ');
+                            options = options.split(',').map(option => option.trim());
                             eEnum.options = options;
                             listEnums.push(eEnum);
                         }
@@ -482,8 +503,8 @@ module.exports = {
                                     attrLine += '" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//' + attr.dataType;
                                 if (attr.eenum)
                                     attrLine += '" eType="#//' + attr.dataType;
-                                if (attr.defaultValue != null)
-                                    attrLine += '" defaultValueLiteral="' + attr.defaultValue;
+                                if (attr.defaultValue != null && attr.defaultValue !== '')
+                                    attrLine += '" defaultValueLiteral="' + escapeXml(attr.defaultValue);
                                 attrLine += '"/> \n';
                             }
                             return attrLine;
@@ -560,7 +581,8 @@ module.exports = {
                         function writeEEnum(enume) {
                             var enumLine = '  <eClassifiers xsi:type="ecore:EEnum" name="' + enume.name + '"> \n';
                             for (var i = 0; i < enume.options.length; i++)
-                                enumLine += '    <eLiterals name="' + enume.options[i] + '"/> \n';
+                                enumLine += '    <eLiterals name="' + escapeXml(enume.options[i])
+                                    + (i > 0 ? '" value="' + i : '') + '"/> \n';
                             enumLine += '  </eClassifiers> \n';
                             return enumLine;
                         }
