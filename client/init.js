@@ -190,7 +190,8 @@ function __initClient()
 		/* prompt on non-logout exit */
 		function(ev) 
 		{
-			if( __user == undefined )
+			// prefs load after login; leaving before then has nothing to confirm
+			if( __user == undefined || __prefs == undefined )
 				return;
 
 			else if( __prefs['confirm-exit']['value'] && ! __isSaved() )
