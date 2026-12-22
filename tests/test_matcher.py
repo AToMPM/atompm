@@ -207,6 +207,19 @@ class RuleTest(unittest.TestCase):
         self.assertEqual('broken rule', rule.exception)
         self.assertFalse(rule.is_success)
 
+    def test_crule_in_crule(self):
+        results = {'success': (True, None), 'fail': (False, None), 'error': (False, 'broken rule')}
+        for depth in (1, 2):
+            for name, (success, exception) in results.items():
+                with self.subTest(depth=depth, result=name):
+                    inner = SimpleNamespace(is_success=success, exception=exception)
+                    inner.packet_in = mock.Mock(side_effect=lambda packet: packet)
+                    rule = crule(inner, depth=depth)
+                    for runs in (1, 2):
+                        rule.packet_in(Packet())
+                        self.assertEqual((success, exception), (rule.is_success, rule.exception))
+                        self.assertEqual(runs, inner.packet_in.call_count)
+
     def test_exception_in_crule_stops_brule(self):
         rule = run(BRule([crule(broken_rule())]), {'b': 'B'})
         self.assertEqual('broken rule', rule.exception)
@@ -227,19 +240,37 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(rule.is_success)
 
 
-def crule(inner, end_after_fail='EndFail'):
-    '''A CRule that runs one rule, and ends in EndSuccess or EndFail depending on its result.'''
-    motif = '/Formalisms/__Transformations__/Transformation/MoTif'
-    types = {'0': 'Start', '1': 'ARule', '2': end_after_fail, '3': 'initial', '4': 'fail', '5': 'EndSuccess', '6': 'success'}
-    schedule = {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''},
-                               'name': {'value': ''}, 'alias': {'value': ''}}
-                          for id, type in types.items()},
-                'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42', '16', '65')]}
+def crule(inner, end_after_fail='EndFail', depth=0):
+    '''
+        A CRule that runs one rule, and ends in EndSuccess or EndFail depending on its result.
+        @param depth: How many other CRules the rule is nested in.
+    '''
+    def fread(path):
+        return schedule('CRule' if int(path[-1]) < depth else 'ARule', end_after_fail, str(int(path[-1]) + 1))
     ptcal = SimpleNamespace(
-        username='user', _transfData={'T': schedule}, sendAndApplyDelta=None,
+        username='user', _transfData={'0': fread('0')}, sendAndApplyDelta=None,
         _compiler=SimpleNamespace(compileRule=lambda _, name: {'lhs': None, 'rhs': None}))
-    with mock.patch('ptcal.motifcontext.ARule', lambda *args: inner):
-        return CRule(MotifContext('T', ptcal))
+    # also needed when the rule runs, since inner CRules are loaded then
+    context = mock.patch.multiple('ptcal.motifcontext', ARule=lambda *args: inner)
+    files = mock.patch('ptcal.motifcontext.utils.fread', fread)
+    with context, files:
+        rule = CRule(MotifContext('0', ptcal))
+    packet_in = rule.packet_in
+    def patched_packet_in(packet):
+        with context, files:
+            return packet_in(packet)
+    rule.packet_in = patched_packet_in
+    return rule
+
+
+def schedule(step, end_after_fail, ref):
+    '''A schedule with one step.'''
+    motif = '/Formalisms/__Transformations__/Transformation/MoTif'
+    types = {'0': 'Start', '1': step, '2': end_after_fail, '3': 'initial', '4': 'fail', '5': 'EndSuccess', '6': 'success'}
+    return {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''}, 'ref': {'value': ref},
+                           'name': {'value': ''}, 'alias': {'value': ''}}
+                      for id, type in types.items()},
+            'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42', '16', '65')]}
 
 
 def run(rule, model):

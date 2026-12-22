@@ -10,6 +10,7 @@ class CRule(Composer):
     def __init__(self,motifContext):
         self._mtContexts = []
         self._mtContexts.append(motifContext)
+        self._nestedCRules = {}
         self.cruleEnd = False
         self.packet = None
 
@@ -38,11 +39,12 @@ class CRule(Composer):
 
             fulltype = mtc.t['nodes'][ns['id']]['$type']
 
-            if fulltype == mtc.metamodel+"CRule":
+            if fulltype == mtc.metamodel+"/CRule":
 
-                #self._loadTransform(ns['rule'])
-
-                return self._nextRule()
+                # loaded when it is reached, since a schedule can refer to itself
+                if ns['id'] not in self._nestedCRules:
+                    self._nestedCRules[ns['id']] = mtc.nestedCRule(ns['id'])
+                return dict(ns, rule=self._nestedCRules[ns['id']])
 
             elif fulltype.startswith('/Formalisms/__Transformations__/Transformation/T-Core') or \
                     fulltype.startswith('/Formalisms/__Transformations__/Transformation/MoTif'):
