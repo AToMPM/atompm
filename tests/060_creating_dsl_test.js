@@ -178,8 +178,13 @@ module.exports = {
             //let class_div = div_utils.get_class_div(8);
             let attr_div = "#tr_attributes > td:nth-child(2) > textarea";
             let attrs = {}
+            // checked on each instance of ClassI when the user clicks verify
+            let class_constraint = [{name: "int-is-123", event: "validate", code: "getAttr('int') == 123"}];
             attrs[attr_div] = get_all_attrs();
+            attrs["#tr_constraints > td:nth-child(2) > textarea"] = JSON.stringify(class_constraint);
             canvas_utils.set_attribs(client, 8, attrs);
+
+            attrs = {};
 
             attrs[attr_div] = get_all_attrs3();
             canvas_utils.set_attribs(client, 0, attrs);
@@ -562,6 +567,18 @@ module.exports = {
 
         canvas_utils.deselect_all(client);
 
+        // VERIFY MODEL: ClassI's 'int' is still 0, which breaks its constraint
+        let verify_btn = "#\\/Toolbars\\/MainMenu\\/MainMenu\\.buttons\\.model\\/validateM";
+        let dialog_btn = "#dialog_btn";
+
+        client.waitForElementPresent(verify_btn, 2000, "Find verify button");
+        page_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
+            "Validation reply received");
+        client.waitForElementPresent(dialog_btn, 500, "Class constraint violation");
+        client.expect.element("#div_dialog_0").text.to.contain("int-is-123) failed for /autotest/autotest/ClassI/");
+        client.click(dialog_btn)
+            .waitForElementNotPresent(dialog_btn, 2000, "Violation dialog closes");
+
         //SET ATTRIBUTES
 
         let IClass = "#\\/autotest\\/autotest\\.defaultIcons\\/ClassIIcon\\/";
@@ -585,11 +602,7 @@ module.exports = {
 
         //client.pause(500000)
 
-        // VERIFY MODEL
-        let verify_btn = "#\\/Toolbars\\/MainMenu\\/MainMenu\\.buttons\\.model\\/validateM";
-        let dialog_btn = "#dialog_btn";
-
-        client.waitForElementPresent(verify_btn, 2000, "Find verify button");
+        // VERIFY MODEL: 'int' is now 123
         page_utils.click_and_wait_for_reply(client, verify_btn, "/validatem", 5000,
             "Validation reply received");
         client.waitForElementNotPresent(dialog_btn, 500, "No constraint violation");
