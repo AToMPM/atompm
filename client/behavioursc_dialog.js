@@ -17,7 +17,7 @@ __dialogBehaviourStatechart = {
 		1:
 			function(event)	
 			{
-				WindowManagement.closeDialog(event);
+				WindowManagement.closeDialog();
 			}
         },
 
@@ -52,7 +52,10 @@ __dialogBehaviourStatechart = {
 		{
 			if( this.__currentState == this.__STATE_OPEN )
 			{
-				if( name == __EVENT_KEYUP_ESC ||
+				if( name == __EVENT_KEYUP_ENTER && WindowManagement.clickOk() )
+					; // the button closes the dialog
+				
+				else if( name == __EVENT_KEYUP_ESC ||
 					 name == __EVENT_CANCELED_DIALOG ||
 					 name == __EVENT_KEYUP_ENTER ||
 					 name == __EVENT_OKAYED_DIALOG )

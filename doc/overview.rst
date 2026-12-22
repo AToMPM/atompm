@@ -162,9 +162,9 @@ When in the **SOMETHING SELECTED** state (*i.e.*, when one or more entity is sel
 | Move selection                       | Left-press selection, drag preview overlay to desired position and          |
 |                                      | release. Enters the **DEFAULT** state.                                      |
 +--------------------------------------+-----------------------------------------------------------------------------+
-| Delete selection                     | Press DELETE. Enters the **DEFAULT** state.                                 |
+| Delete selection                     | Press DELETE or BACKSPACE. Enters the **DEFAULT** state.                    |
 +--------------------------------------+-----------------------------------------------------------------------------+
-| Edit first entity in selection       | Press INSERT, or click COMMAND (this will display the attribute editor).    |
+| Edit first entity in selection       | Press INSERT (this will display the attribute editor).                      |
 +--------------------------------------+-----------------------------------------------------------------------------+
 | Change the geometry of the selection | Press CTRL. Enters the **GEOMETRY EDITING** state.                          |
 +--------------------------------------+-----------------------------------------------------------------------------+

@@ -31,17 +31,15 @@ var Layout; /*For auto-layout capabilities. */
 var currentKeys = [];
 
 // Command Keys
-var KEY_TAB = 9,
+var KEY_BACKSPACE = 8,
+	KEY_TAB = 9,
 	KEY_ENTER = 13,
 	KEY_SHIFT = 16,
 	KEY_CTRL = 17,
 	KEY_ALT = 18,
 	KEY_ESC = 27,
 	KEY_INS = 45,
-	KEY_DEL = 46,
-	KEY_CMD1 = 91, 
-	KEY_CMD2 = 92, 
-	KEY_CMD3 = 224;
+	KEY_DEL = 46;
 
 // Arrow Keys
 var KEY_RIGHT_ARROW = 39, 

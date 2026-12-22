@@ -419,6 +419,9 @@ GUIUtils = function(){
 			 dim_bg 	  = $('#div_dim_bg'),
 			 div_title = $('<div>');
 
+        // otherwise Enter would click the button that opened this dialog again
+        document.activeElement.blur();
+
         __dialog_stack.push(dialog);
         dialog.appendTo(document.body);
 		div_title.attr("class", 'dialog_title');
