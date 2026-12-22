@@ -31,7 +31,7 @@ class BSRule(Composer):
             # Re-apply the BRule
             packet = self.brule.packet_in(packet)
             if not self.brule.is_success:
-                self.exception = self.brule.exception
+                self._stop_iterating(self.brule)
                 return packet
             else:
                 self.is_success = True

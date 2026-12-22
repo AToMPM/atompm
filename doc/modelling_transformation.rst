@@ -95,7 +95,7 @@ The task of the right-hand side of our rule is to change the current interrupt t
 The MoTif Scheduling Language
 -----------------------------
 
-Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a number of primitives, or *steps*. A schedule consists of a number of steps starting at the *Start* pseudostep and ending in either a *EndSuccess* or *EndFail* pseudostep. Each step is connected to two other steps with a *success* or a *fail* link. Depending on the type of step, the referenced rule(s) are executed in a particular way. The steps exposed by MoTif are:
+Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a number of primitives, or *steps*. MoTif is defined in chapter 7 of `Eugene Syriani's PhD thesis <https://www.cs.mcgill.ca/~esyria/publications/dissertation.pdf>`_. A schedule consists of a number of steps starting at the *Start* pseudostep and ending in either a *EndSuccess* or *EndFail* pseudostep. Each step is connected to two other steps with a *success* or a *fail* link. Depending on the type of step, the referenced rule(s) are executed in a particular way. The steps exposed by MoTif are:
 
 .. image:: img/MoTif_toolbar.png
 
@@ -109,15 +109,17 @@ Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a
 #. **EndSuccess**: The end of the schedule (indicating success). Can occur more than once, but the schedule ends when one of them is reached.
 #. **EndFail**: The end of the schedule (indicating failure). Can occur more than once, but the schedule ends when one of them is reached.
 #. **Sequence**: Executes the rules of the referenced transformation once each. It stops and fails as soon as one of them fails. The *success* and *fail* links in the referenced transformation are ignored: the rules are executed in the order of their identifiers.
-#. **BRule**: Allows for other steps to be nested. Executes (non-deterministically) one of the succeeding child steps.
-#. **CRule**: Nested transformation. The referenced transformation schedule is executed once.
+#. **BRule**: Allows for other steps to be nested. Executes (non-deterministically) one of the succeeding child steps. If a child step fails, another one is tried, and any changes the failed step made are kept. A CRule used as a child step should therefore check its conditions in its first rule.
+#. **CRule**: Nested transformation. The referenced transformation schedule is executed once. The CRule succeeds if that schedule ends in *EndSuccess*, and fails if it ends in *EndFail*. Changes made before it fails are kept. If a rule in a CRule that is used in a loop or branch ends in an error, or a link in its schedule is missing, the CRule and the enclosing step stop there. In any other schedule, a rule that ends in an error follows its *fail* link.
 #. **BSRule**: Executes (non-deterministically) one of the succeeding child steps until none of them succeeds.
 #. **LRule**: Loop rule. Executes a step for each match of a query. See :ref:`mt-loop-rules`.
 #. **LQSRule**: Executes a step for a match of a query, until no more matches can be found. See :ref:`mt-loop-rules`.
 #. **LFRule**: Executes a rule and a step for each match of the rule. See :ref:`mt-loop-rules`.
 #. **LSRule**: Executes a rule and a step, until no more matches of the rule can be found. See :ref:`mt-loop-rules`.
 
-Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default.
+Give each step both a *success* and a *fail* link. If the link that has to be followed is missing, the transformation stops with an error. If a step has no links at all, the schedule ends there, with the result of that step.
+
+Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default. If a repetition ends in an error, the step fails, even if earlier repetitions succeeded. Their changes are kept.
 
 .. _mt-pivots:
 
@@ -184,11 +186,11 @@ The four loop rules differ in what the base step does, and in when its matches a
 | **LSRule**  | ARule     | Yes, in each iteration         | The next one is looked up after each iteration.              |
 +-------------+-----------+--------------------------------+--------------------------------------------------------------+
 
-Use an LRule or LFRule if the iterations do not affect each other's matches. Use an LQSRule or LSRule if each iteration has to take the changes of the previous ones into account. In that case, make sure that each iteration changes the model such that its match is not found again. Otherwise, the loop only stops at *maxIterations*.
+Use an LRule or LFRule if the iterations do not affect each other's matches. Use an LQSRule or LSRule if each iteration has to take the changes of the previous ones into account. In that case, make sure that each iteration changes the model such that its match is not found again, even if the loop step fails. Otherwise, the loop only stops at *maxIterations*.
 
 For an LFRule and LSRule, the *nested* attribute sets the order in each iteration. If it is 0, the base step changes the model before the loop step is executed. If it is 1 (the default), it does so after. The attribute has no effect on an LRule and LQSRule.
 
-A loop rule fails if the base step has no matches. It stops at the first iteration in which the loop step fails: an LRule and LFRule then fail, while an LQSRule and LSRule succeed if an earlier iteration succeeded. Changes made by earlier iterations are kept.
+A loop rule fails if the base step has no matches. If the loop step fails in an iteration, the loop continues with the next one, and the loop rule still succeeds. Only an error in the base or loop step, such as an exception in its code, stops the loop.
 
 Small examples of each loop rule can be found in */Formalisms/LCA-new*, in the folders *lrule*, *lqsrule*, *lfrule*, and *lsrule*. They can be executed on */Formalisms/LCA-new/samples/acmse.model*, and color its nodes.
 

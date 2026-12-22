@@ -10,6 +10,7 @@ class CRule(Composer):
     def __init__(self,motifContext):
         self._mtContexts = []
         self._mtContexts.append(motifContext)
+        self._nestedCRules = {}
         self.cruleEnd = False
         self.packet = None
 
@@ -24,7 +25,7 @@ class CRule(Composer):
         self.packet = packet
         while not self.cruleEnd:
             result = self._step()
-            self.is_success = result if result != None else False
+            self.is_success = result == TC.SUCCEEDED
 
         return self.packet
 
@@ -38,19 +39,18 @@ class CRule(Composer):
 
             fulltype = mtc.t['nodes'][ns['id']]['$type']
 
-            if fulltype == mtc.metamodel+"CRule":
+            if fulltype == mtc.metamodel+"/CRule":
 
-                #self._loadTransform(ns['rule'])
+                # loaded when it is reached, since a schedule can refer to itself
+                if ns['id'] not in self._nestedCRules:
+                    self._nestedCRules[ns['id']] = mtc.nestedCRule(ns['id'])
+                return dict(ns, rule=self._nestedCRules[ns['id']])
 
-                return self._nextRule()
+        return ns
 
-            elif fulltype.startswith('/Formalisms/__Transformations__/Transformation/T-Core') or \
-                    fulltype.startswith('/Formalisms/__Transformations__/Transformation/MoTif'):
-
-                return ns
-
-        elif 'trafoResult' in ns:
-            return ns;
+    def _scheduleError(self, message) :
+        self.exception = 'failed to choose next rule in %s :: %s' % (self._mtContexts[-1].fname, message)
+        self.cruleEnd = True
 
     def _step(self) :
 
@@ -70,20 +70,21 @@ class CRule(Composer):
 
         try :
             nr = self._nextRule()
-        except Exception :
-            self.cruleEnd = True
+        except Exception as e :
+            self._scheduleError(e)
             return
 
-        if 'trafoResult' in nr:
+        # the last step has no links: the schedule ends with the result of that step
+        if nr.__class__ != {}.__class__ :
+            self.cruleEnd = True
+            return nr
+
+        elif 'trafoResult' in nr:
             self.cruleEnd = True
             return nr['trafoResult']
 
-        if nr.__class__ != {}.__class__ :
-            self.cruleEnd = True
-            return
-
         elif '$err' in nr :
-            self.cruleEnd = True
+            self._scheduleError(nr['$err'])
             return
 
         else :
@@ -95,7 +96,9 @@ class CRule(Composer):
                 pass
                 #self._aswPrintReq(TC.RULE_FAILURE_MSG+" ("+self._mtContexts[-1]._lastStep['alias']+":"+self._mtContexts[-1]._lastStep['name']+")")
             elif ai == TC.EXCEPTION :
-                self.packet.nested_exceptions.append(res)
+                # An exception ends the whole schedule, and is passed on to the enclosing rule
+                self.exception = res
+                self.cruleEnd = True
             else :
                 return True
                 #self._mtContexts[-1].setLastStepFeedbackReceived()

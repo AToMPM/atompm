@@ -17,11 +17,15 @@ from ptcal.pytcore.core.himesis import Himesis, HConstants as HC, \
     HimesisPreConditionPatternLHS, HimesisPreConditionPatternNAC, HimesisPostConditionPattern
 from ptcal.motifcontext import MotifContext
 from ptcal.pytcore.rules.arule import ARule
+from ptcal.pytcore.rules.brule import BRule
 from ptcal.pytcore.rules.bsrule import BSRule
 from ptcal.pytcore.rules.crule import CRule
 from ptcal.pytcore.rules.frule import FRule
 from ptcal.pytcore.rules.lfrule import LFRule
+from ptcal.pytcore.rules.lqsrule import LQSRule
 from ptcal.pytcore.rules.lrule import LRule
+from ptcal.pytcore.rules.lsrule import LSRule
+from ptcal.pytcore.rules.srule import SRule
 from ptcal.pytcore.tcore.matcher import Matcher
 from ptcal.pytcore.tcore.messages import Match, Packet, Pivots
 
@@ -196,21 +200,179 @@ class RuleTest(unittest.TestCase):
             rule = MotifContext('T', ptcal).rules['1']['rule']
         self.assertEqual(['9', '10', '100'], rule.rules)
 
-    def test_exception_in_crule_is_kept(self):
-        motif = '/Formalisms/__Transformations__/Transformation/MoTif'
-        types = {'0': 'Start', '1': 'ARule', '2': 'EndFail', '3': 'initial', '4': 'fail'}
-        schedule = {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''},
-                                   'name': {'value': ''}, 'alias': {'value': ''}}
-                              for id, type in types.items()},
-                    'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42')]}
-        broken = SimpleNamespace(packet_in=lambda packet: packet, is_success=False, exception='broken rule')
-        ptcal = SimpleNamespace(
-            username='user', _transfData={'T': schedule}, sendAndApplyDelta=None,
-            _compiler=SimpleNamespace(compileRule=lambda _, name: {'lhs': None, 'rhs': None}))
-        with mock.patch('ptcal.motifcontext.ARule', lambda *args: broken):
-            rule = CRule(MotifContext('T', ptcal))
-        packet = rule.packet_in(Packet())
-        self.assertEqual(['broken rule'], packet.nested_exceptions)
+    def test_exception_in_crule_is_passed_on(self):
+        # The CRule does not follow the 'fail' link of the broken rule
+        rule = crule(broken_rule(), end_after_fail='EndSuccess')
+        rule.packet_in(Packet())
+        self.assertEqual('broken rule', rule.exception)
+        self.assertFalse(rule.is_success)
+
+    def test_crule_in_crule(self):
+        results = {'success': (True, None), 'fail': (False, None), 'error': (False, 'broken rule')}
+        for depth in (1, 2):
+            for name, (success, exception) in results.items():
+                with self.subTest(depth=depth, result=name):
+                    inner = SimpleNamespace(is_success=success, exception=exception)
+                    inner.packet_in = mock.Mock(side_effect=lambda packet: packet)
+                    rule = crule(inner, depth=depth)
+                    for runs in (1, 2):
+                        rule.packet_in(Packet())
+                        self.assertEqual((success, exception), (rule.is_success, rule.exception))
+                        self.assertEqual(runs, inner.packet_in.call_count)
+
+    def test_schedule_error_in_crule(self):
+        failing = SimpleNamespace(packet_in=lambda packet: packet, is_success=False, exception=None)
+        for link, message in {'initial': 'Start state is not connected',
+                              'fail': "step 'step' has no 'fail' link"}.items():
+            for depth in (0, 1):
+                with self.subTest(link=link, depth=depth):
+                    rule = crule(failing, depth=depth, without=[link])
+                    rule.packet_in(Packet())
+                    self.assertIn(message, str(rule.exception))
+                    self.assertFalse(rule.is_success)
+
+    def test_crule_without_end_step(self):
+        for success in (True, False):
+            with self.subTest(success=success):
+                inner = SimpleNamespace(packet_in=lambda packet: packet, is_success=success, exception=None)
+                rule = crule(inner, without=['success', 'fail'])
+                rule.packet_in(Packet())
+                self.assertEqual((success, None), (rule.is_success, rule.exception))
+
+    def test_exception_in_crule_stops_brule(self):
+        rule = run(BRule([crule(broken_rule())]), {'b': 'B'})
+        self.assertEqual('broken rule', rule.exception)
+        self.assertFalse(rule.is_success)
+
+    def test_crule_result_is_its_end_step(self):
+        for success in (True, False):
+            with self.subTest(success=success):
+                rule = crule(SimpleNamespace(packet_in=lambda packet: packet, is_success=success, exception=None))
+                rule.packet_in(Packet())
+                self.assertIs(success, rule.is_success)
+
+    def test_brule_tries_another_branch_after_failed_crule(self):
+        failing = crule(SimpleNamespace(packet_in=lambda packet: packet, is_success=False, exception=None))
+        self.assertFalse(run(BRule([failing]), {'b': 'B'}).is_success)
+        lhs = LHS({'0': 'B'})
+        rule = run(BRule([failing, ARule(lhs, RHS(lhs), ignore)]), {'b': 'B'})
+        self.assertTrue(rule.is_success)
+
+
+def crule(inner, end_after_fail='EndFail', depth=0, without=()):
+    '''
+        A CRule that runs one rule, and ends in EndSuccess or EndFail depending on its result.
+        @param depth: How many other CRules the rule is nested in.
+        @param without: Links to leave out of the schedule of the rule, as in schedule().
+    '''
+    def fread(path):
+        level = int(path[-1])
+        return schedule('CRule' if level < depth else 'ARule', end_after_fail, str(level + 1),
+                        without if level == depth else ())
+    ptcal = SimpleNamespace(
+        username='user', _transfData={'0': fread('0')}, sendAndApplyDelta=None,
+        _compiler=SimpleNamespace(compileRule=lambda _, name: {'lhs': None, 'rhs': None}))
+    # also needed when the rule runs, since inner CRules are loaded then
+    context = mock.patch.multiple('ptcal.motifcontext', ARule=lambda *args: inner)
+    files = mock.patch('ptcal.motifcontext.utils.fread', fread)
+    with context, files:
+        rule = CRule(MotifContext('0', ptcal))
+    packet_in = rule.packet_in
+    def patched_packet_in(packet):
+        with context, files:
+            return packet_in(packet)
+    rule.packet_in = patched_packet_in
+    return rule
+
+
+def schedule(step, end_after_fail, ref, without):
+    '''A schedule with one step, named 'step'. Its links are 'initial', 'success' and 'fail'.'''
+    motif = '/Formalisms/__Transformations__/Transformation/MoTif'
+    types = {'0': 'Start', '1': step, '2': end_after_fail, '3': 'initial', '4': 'fail', '5': 'EndSuccess', '6': 'success'}
+    return {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''}, 'ref': {'value': ref},
+                           'name': {'value': 'step'}, 'alias': {'value': ''}}
+                      for id, type in types.items()},
+            'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42', '16', '65')
+                      if not {types[src], types[dest]} & set(without)]}
+
+
+def run(rule, model):
+    rule.packet_in(Packet(fill(Himesis('model'), model, [])))
+    return rule
+
+
+class FailingInnerRuleTest(unittest.TestCase):
+    '''A loop goes on when its inner rule fails, and stops at an exception.'''
+
+    def loops(self, wrap):
+        '''Each kind of loop over three A's, with an inner rule that needs a B, and that inner rule.'''
+        for kind in ('LRule', 'LQSRule', 'LFRule', 'LFRule nested', 'LSRule', 'LSRule nested'):
+            lhs, inner = LHS({'0': 'A'}), LHS({'1': 'B'})
+            inner_rule = wrap(ARule(inner, RHS(inner), ignore))
+            inner_rule.packet_in = mock.Mock(side_effect=inner_rule.packet_in)
+            outer_first = 'nested' not in kind
+            yield kind, inner_rule, {
+                'LRule': lambda: LRule(lhs, inner_rule, max_iterations=5),
+                'LQSRule': lambda: LQSRule(lhs, inner_rule, max_iterations=5),
+                'LFRule': lambda: LFRule(lhs, RHS(lhs), inner_rule, outer_first, ignore, max_iterations=5),
+                'LSRule': lambda: LSRule(lhs, RHS(lhs), inner_rule, outer_first, ignore, max_iterations=5),
+            }[kind.split()[0]]()
+
+    def test_failure(self):
+        for wrap in (lambda rule: rule, crule):
+            for kind, inner_rule, rule in self.loops(wrap):
+                with self.subTest(kind=kind, inner=type(inner_rule).__name__):
+                    run(rule, {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+                    self.assertIsNone(rule.exception)
+                    self.assertTrue(rule.is_success)
+                    # the LQSRule finds the same match again, as nothing changes
+                    self.assertEqual(5 if kind == 'LQSRule' else 3, inner_rule.packet_in.call_count)
+
+    def test_exception(self):
+        for wrap in (lambda _: broken_rule(), lambda _: crule(broken_rule())):
+            for kind, inner_rule, rule in self.loops(wrap):
+                with self.subTest(kind=kind, inner=type(inner_rule).__name__):
+                    run(rule, {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+                    self.assertEqual('broken rule', rule.exception)
+                    self.assertFalse(rule.is_success)
+                    self.assertEqual(1, inner_rule.packet_in.call_count)
+
+
+    def test_exception_in_later_iteration(self):
+        for kind, inner_rule, rule in self.loops(lambda _: breaks_second_time()):
+            with self.subTest(kind=kind):
+                run(rule, {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+                self.assertEqual('broken rule', rule.exception)
+                self.assertFalse(rule.is_success)
+                self.assertEqual(2, inner_rule.packet_in.call_count)
+
+    def test_exception_in_later_iteration_of_bsrule(self):
+        rule = run(BSRule([breaks_second_time()], 5), {'a': 'A'})
+        self.assertEqual('broken rule', rule.exception)
+        self.assertFalse(rule.is_success)
+
+    def test_exception_in_later_iteration_of_srule(self):
+        lhs = LHS({'0': 'A'})
+        rhs = RHS(lhs)
+        rhs[HC.MT_ACTION] = mock.Mock(side_effect=[[], Exception('broken action')])
+        rule = run(SRule(lhs, rhs, 5, ignore), {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+        self.assertIn('broken action', str(rule.exception))
+        self.assertFalse(rule.is_success)
+
+
+def breaks_second_time():
+    rule = SimpleNamespace(is_success=True, exception=None, calls=0)
+    def packet_in(packet):
+        rule.calls += 1
+        if rule.calls == 2:
+            rule.is_success, rule.exception = False, 'broken rule'
+        return packet
+    rule.packet_in = packet_in
+    return rule
+
+
+def broken_rule():
+    return SimpleNamespace(packet_in=lambda packet: packet, is_success=False, exception='broken rule')
 
 
 class OverlappingMatchesTest(unittest.TestCase):

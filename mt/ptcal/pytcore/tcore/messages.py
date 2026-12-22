@@ -73,7 +73,6 @@ class Packet(Message):
         self.current = None              # points to the guid identifying the current match set
         self.global_pivots = Pivots()    # {pivot name: source node guid}
         self.skipped_matches = 0         # matches not applied, since an earlier iteration deleted their elements
-        self.nested_exceptions = []      # exceptions of rules inside a CRule
 
     def __str__(self):
         ms = ''.join(['''

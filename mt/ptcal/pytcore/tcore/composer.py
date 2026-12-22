@@ -22,3 +22,12 @@ class Composer(CompositePrimitive):
 
     def next_in(self, packet):
         return packet
+
+    def _stop_iterating(self, unit):
+        '''
+            Ends a repeating rule at a unit that did not succeed. An exception makes the
+            whole rule unsuccessful, even if earlier iterations succeeded.
+        '''
+        self.exception = unit.exception
+        if self.exception:
+            self.is_success = False

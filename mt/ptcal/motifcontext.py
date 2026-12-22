@@ -129,10 +129,7 @@ class MotifContext(TransformationContext) :
 					loopRule = SRule(compiledLoopRule['lhs'], compiledLoopRule['rhs'], maxIterations,
 									 self.sendAndApplyDeltaFunc)
 				elif loopRuleType == self.metamodel + "/CRule":
-					ruleName = self.t['nodes'][loopRuleID]['ref']['value']
-					self.ptcal._transfData[ruleName] = utils.fread('/users/%s/%s' % (self.ptcal.username, ruleName))
-					motifContext = MotifContext(ruleName, self.ptcal)
-					loopRule = CRule(motifContext)
+					loopRule = self.nestedCRule(loopRuleID)
 
 				if self.t['nodes'][ruleID]['$type'] == self.metamodel + "/LRule":
 					rule = LRule(compiledBaseRule['lhs'], loopRule, max_iterations=maxIterations)
@@ -170,11 +167,7 @@ class MotifContext(TransformationContext) :
 						rule = self.ruleIdentifier(self.t['nodes'], branchRuleID)
 
 						if rule is None and self.t['nodes'][branchRuleID]['$type'] == self.metamodel + "/CRule":
-							ruleName = self.t['nodes'][branchRuleID]['ref']['value']
-							self.ptcal._transfData[ruleName] = utils.fread(
-								'/users/%s/%s' % (self.ptcal.username, ruleName))
-							motifContext = MotifContext(ruleName, self.ptcal)
-							rule = CRule(motifContext)
+							rule = self.nestedCRule(branchRuleID)
 
 						branchRuleList.append(rule)
 
@@ -210,6 +203,13 @@ class MotifContext(TransformationContext) :
 							  'name': self.t['nodes'][ruleID]['name']['value'],
 							  'alias': self.t['nodes'][ruleID]['alias']['value'],
 							  'rule': rule}
+
+	'''
+		return a CRule that runs the schedule the given CRule step refers to '''
+	def nestedCRule(self, stepID):
+		fname = self.t['nodes'][stepID]['ref']['value']
+		self.ptcal._transfData[fname] = utils.fread('/users/%s/%s' % (self.ptcal.username, fname))
+		return CRule(MotifContext(fname, self.ptcal))
 
 	def ruleIdentifier(self,ruleList,ruleId):
 
@@ -384,6 +384,9 @@ class MotifContext(TransformationContext) :
 				def f(e) :
 					return e['src'] == targetLinkID
 				nodesAfterLastStep = list(filter(f,self.t['edges']))
+				if len(nodesAfterLastStep) == 0 :
+					raise RuntimeError("step '%s' has no '%s' link to follow" %
+						(self._lastStep['name'], resString.split('/')[-1]))
 
 				nextStepID = nodesAfterLastStep[0]['dest']
 
