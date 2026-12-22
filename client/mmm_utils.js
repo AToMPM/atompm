@@ -147,6 +147,10 @@ function __handleState(state,csn)
 		});	
 }
 
+/* true if edges were created since the icons and edges were last restacked */
+var __stackingOrderIsStale = false;
+
+
 /* create and return an edge 
 
 	0. do nothing if provided edge ends are invalid (this happens during CS
@@ -173,8 +177,22 @@ function __createEdge(segments,style,edgeId,linkuri)
 						 linkuri);
 	__icons[ids[0]]['edgesOut'].push(edgeId);
 	__icons[ids[1]]['edgesIn'].push(edgeId);
-    
-    // sort and draw
+
+	__stackingOrderIsStale = true;
+	return edge;
+}
+
+
+/* restack all icons and edges if edges were created since the last call:
+	containers go behind their contents, and edges go in front of all icons
+
+	NOTE:: this goes through the whole model, so call it once per changelog, not
+			 once per edge */
+function __updateStackingOrder()
+{
+    if (!__stackingOrderIsStale) return;
+    __stackingOrderIsStale = false;
+
     for (var id in __icons) {
         __icons[id]['ordernr'] = undefined;
     }
@@ -208,8 +226,6 @@ function __createEdge(segments,style,edgeId,linkuri)
     Object.keys(__edges).forEach(function(el) {
         __edges[el]['icon'].toFront();
     });
-    
-	return edge;
 }
 
 

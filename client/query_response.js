@@ -419,6 +419,7 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 			}
 		});
 
+	__updateStackingOrder();
 
 	if( isCSWChangelog )
 		nextSeqNum = __nextCSWSequenceNumber = 

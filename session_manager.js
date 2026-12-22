@@ -73,6 +73,8 @@ function init_session_manager(httpserver){
     socket_server = new _sio.Server(httpserver,
         {
             "allowRequest": allow_request,
+            // a browser can't answer pings while it draws a large model
+            "pingTimeout": 30000,
             "cors": {
                 origin: "*",
             }
