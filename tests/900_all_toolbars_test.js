@@ -1,5 +1,6 @@
 // Loads every toolbar that AToMPM ships: button toolbars, and the icons of
-// formalisms and of their patterns. All failures are reported at the end.
+// formalisms and of their patterns, with their images. All failures are
+// reported at the end.
 
 const fs = require('fs');
 const user_utils = require('./user_utils');
@@ -17,8 +18,29 @@ function find_toolbars() {
         .sort();
 }
 
+// Check that the toolbar's images load, and come from AToMPM itself: images on
+// other websites disappear sooner or later. Returns the error, or ''.
+async function check_images(client, toolbar) {
+    const broken = await client.executeAsync(function (toolbar, done) {
+        const images = document.getElementById('div_toolbar_' + toolbar).querySelectorAll('img, image');
+        const urls = new Set(Array.from(images, image => image.src || image.href.baseVal)
+            .map(url => new URL(url, location.href)));
+        Promise.all(Array.from(urls, url => new Promise(resolve => {
+            if (url.origin !== location.origin && url.protocol !== 'data:') {
+                resolve('image on another website: ' + url.href);
+                return;
+            }
+            const image = new Image();
+            image.onload = () => resolve('');
+            image.onerror = () => resolve('missing image: ' + decodeURI(url.pathname));
+            image.src = url.href;
+        }))).then(results => done(results.filter(result => result)));
+    }, [toolbar]);
+    return Array.from(new Set(broken)).join(', ');
+}
+
 // Load a toolbar and wait until it is shown or an error dialog opens.
-// Returns the error, or '' if the toolbar loaded.
+// Returns the error, or '' if the toolbar and its images loaded.
 async function load_toolbar(client, toolbar) {
     await client.execute(function (toolbar) {
         _loadToolbar(toolbar);
@@ -40,7 +62,7 @@ async function load_toolbar(client, toolbar) {
             return state.error.replace(/\s+/g, ' ').trim();
         }
         if (state.loaded) {
-            return '';
+            return check_images(client, toolbar);
         }
         await client.pause(20);
     }
