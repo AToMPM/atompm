@@ -57,6 +57,12 @@ ATOMPM_PORT=8134 ATOMPM_MT_PORT=8135 node httpwsd.js
 ATOMPM_PORT=8134 ATOMPM_MT_PORT=8135 python3 mt/main.py
 ```
 
+## Dependency Updates
+
+Dependabot (`.github/dependabot.yml`) opens a pull request each month with the minor and patch updates of the npm packages, and separate ones for security fixes. When the tests pass, the `merge-dependabot` job in `.github/workflows/atompm_test.yml` merges it. Security fixes that need a major version wait for a maintainer. Other major versions are not proposed: check for them with `npm outdated`.
+
+The Python packages in `mt/requirements.txt` are updated by hand.
+
 ## Architecture
 
 An architectural diagram is available in the documentation as `./doc/img/architecture.png`. It describes the major components of the client/server architecture of AToMPM, and indicates the type and pattern of communication.
