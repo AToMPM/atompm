@@ -21,7 +21,7 @@ To compile a language to a pattern language, press the third button on the *Comp
 Pressing the 'ok' button will create the abstract syntax metamodel *TrafficLight.pattern.metamodel* and the formalism toolbar *TrafficLight.defaultIcons.pattern.metamodel* in the */Formalisms/TrafficLight* user folder. This formalism is used alongside :ref:`the-rule-language` to model the rules of the model transformation. The pattern language differs from the original language in three ways:
 
 * Its constraints are **relaxed**. More precisely, abstract classes in the original language are made concrete, and minimum cardinalities are removed.
-* Elements in the language are **augmented** with four attributes: *__pLabel*, *__pMatchSubtypes*, *__pPivotIn*, and *__pPivotOut*. We will only use the two first ones. *__pLabel* is used to identify elements across LHS/RHS/NAC patterns, and *__pMatchSubtypes* indicates that instances of subclasses should also be matched.
+* Elements in the language are **augmented** with four attributes: *__pLabel*, *__pMatchSubtypes*, *__pPivotIn*, and *__pPivotOut*. We will only use the two first ones here; the last two are explained in :ref:`mt-pivots`. *__pLabel* is used to identify elements across LHS/RHS/NAC patterns, and *__pMatchSubtypes* indicates that instances of subclasses should also be matched.
 * The type of the attributes of each element is changed to *code*. This allows to model *constraints* in LHS/NAC patterns on the values of the attributes in the host model and *actions* in RHS patterns to compute the new values of the attributes after rewriting.
 
 .. warning:: Constraint and action code in patterns is written in Python!
@@ -101,21 +101,96 @@ Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a
 
 #. **ARule**: Atomic rule. Executes the rule for one match found. If no matches are found, it fails.
 #. **QRule**: A query. Succeeds if the LHS matches and the NACs do not match. The RHS of the rule is ignored.
-#. Unused.
-#. Unused.
+#. **CQRule2**: A query with an inner query. See :ref:`mt-nested-queries`.
+#. **CQRule3**: A query with two inner queries. See :ref:`mt-nested-queries`.
 #. **FRule**: For-all rule. Executes the rule for each match in the match set. It fails if no matches can be found.
 #. **SRule**: Sequence rule. Executes the rule until no more matches can be found. It fails if no matches can be found.
 #. **Start**: The start of the schedule. Can only appear once.
 #. **EndSuccess**: The end of the schedule (indicating success). Can occur more than once, but the schedule ends when one of them is reached.
 #. **EndFail**: The end of the schedule (indicating failure). Can occur more than once, but the schedule ends when one of them is reached.
-#. **Sequence**: Executes the referenced transformation until it fails.
+#. **Sequence**: Executes the rules of the referenced transformation once each. It stops and fails as soon as one of them fails. The *success* and *fail* links in the referenced transformation are ignored: the rules are executed in the order of their identifiers.
 #. **BRule**: Allows for other steps to be nested. Executes (non-deterministically) one of the succeeding child steps.
 #. **CRule**: Nested transformation. The referenced transformation schedule is executed once.
 #. **BSRule**: Executes (non-deterministically) one of the succeeding child steps until none of them succeeds.
-#. Unused.
-#. Unused.
-#. Unused.
-#. Unused.
+#. **LRule**: Loop rule. Executes a step for each match of a query. See :ref:`mt-loop-rules`.
+#. **LQSRule**: Executes a step for a match of a query, until no more matches can be found. See :ref:`mt-loop-rules`.
+#. **LFRule**: Executes a rule and a step for each match of the rule. See :ref:`mt-loop-rules`.
+#. **LSRule**: Executes a rule and a step, until no more matches of the rule can be found. See :ref:`mt-loop-rules`.
+
+Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default.
+
+.. _mt-pivots:
+
+Pivots
+^^^^^^
+
+A *pivot* passes an element from one rule to a later one. It is a name that refers to one element of the host model. Pattern elements have two attributes for this:
+
+* *__pPivotOut* **sets** a pivot: the name then refers to the element that this pattern element was matched to.
+* *__pPivotIn* **uses** a pivot: the pattern element can then only match the element that the name refers to.
+
+For example, the simulation of Petri nets in */Formalisms/PN/simulation* fires one transition at a time. This takes several rules, which all have to work on the same transition:
+
+#. *R_findTransition* finds a transition. In its LHS, the transition has *__pPivotOut* set to *readyForSimulation*.
+#. *R_nonFiringTransition* looks for an input place with too few tokens. In its LHS, the transition has *__pPivotIn* set to *readyForSimulation*, so only the input places of the transition found in the first step are considered.
+#. *R_consumeTokens* and *R_produceTokens* use the pivot in the same way, to update the places around that transition.
+
+The following rules apply:
+
+* A pivot refers to one element at a time. Setting it again replaces the element.
+* A pivot in an LHS is set when a match of the rule is chosen. If the rule does not match, for example because one of its NACs does, the pivot keeps its previous value.
+* A pivot can also be set in an RHS, after the rule has changed the model. This makes it possible to refer to an element that the rule created, or to move the pivot to another element. In */Formalisms/FSA/simulate/simulate-refactored/R_GotoNextState.model*, the LHS uses the pivot *currentState*, and the RHS sets it to the next state.
+* A pivot can be used in an LHS and in a NAC. *__pPivotIn* has no effect in an RHS.
+* The element still has to satisfy the rest of the pattern, such as its type and the conditions on its attributes. Otherwise, the rule does not match.
+* If the pivot has not been set, *__pPivotIn* is ignored, and the pattern element can match any element. Check the spelling of the name if a rule matches more than expected.
+* Pivots are kept until the end of the transformation, and are shared with nested transformations (CRule).
+
+Nested queries and loop rules usually need a pivot. Without one, the inner query or step does not know which match it is executed for.
+
+.. _mt-nested-queries:
+
+Nested Queries
+^^^^^^^^^^^^^^
+
+**CQRule2** looks for a match of its *query* for which its *innerQuery* does **not** match. It tries the matches of *query* one by one, and succeeds at the first one for which *innerQuery* fails. It fails if *query* has no matches, or if *innerQuery* matches for all of them.
+
+This can express "for all" conditions. For example, a transition in a Petri net can fire if *all* its input places have enough tokens. In */Formalisms/PN/T_simulate.model*, *query* finds a transition and passes it on as a pivot, and *innerQuery* looks for an input place of that transition with too few tokens. The CQRule2 succeeds if it finds a transition without such a place.
+
+**CQRule3** also has a *secondInnerQuery*. It succeeds at the first match of *query* for which *neither* inner query matches.
+
+.. _mt-loop-rules:
+
+Loop Rules
+^^^^^^^^^^
+
+A loop rule combines two steps, which are connected to it with a *base* link and a *loop* link:
+
+* The *base* step finds the matches to loop over.
+* The *loop* step is executed for each of them. It has to be an ARule, FRule, SRule, or CRule. Use a CRule to execute more than one rule in each iteration.
+
+The four loop rules differ in what the base step does, and in when its matches are looked up:
+
+.. rst-class:: table-with-borders
+
++-------------+-----------+--------------------------------+--------------------------------------------------------------+
+| Loop rule   | Base step | Base step changes the model    | Matches                                                      |
++=============+===========+================================+==============================================================+
+| **LRule**   | QRule     | No                             | All are looked up once, before the first iteration.          |
++-------------+-----------+--------------------------------+--------------------------------------------------------------+
+| **LQSRule** | QRule     | No                             | The next one is looked up after each iteration.              |
++-------------+-----------+--------------------------------+--------------------------------------------------------------+
+| **LFRule**  | ARule     | Yes, in each iteration         | All are looked up once, before the first iteration.          |
++-------------+-----------+--------------------------------+--------------------------------------------------------------+
+| **LSRule**  | ARule     | Yes, in each iteration         | The next one is looked up after each iteration.              |
++-------------+-----------+--------------------------------+--------------------------------------------------------------+
+
+Use an LRule or LFRule if the iterations do not affect each other's matches. Use an LQSRule or LSRule if each iteration has to take the changes of the previous ones into account. In that case, make sure that each iteration changes the model such that its match is not found again. Otherwise, the loop only stops at *maxIterations*.
+
+For an LFRule and LSRule, the *nested* attribute sets the order in each iteration. If it is 0, the base step changes the model before the loop step is executed. If it is 1 (the default), it does so after. The attribute has no effect on an LRule and LQSRule.
+
+A loop rule fails if the base step has no matches. It stops at the first iteration in which the loop step fails: an LRule and LFRule then fail, while an LQSRule and LSRule succeed if an earlier iteration succeeded. Changes made by earlier iterations are kept.
+
+Small examples of each loop rule can be found in */Formalisms/LCA-new*, in the folders *lrule*, *lqsrule*, *lfrule*, and *lsrule*. They can be executed on */Formalisms/LCA-new/samples/acmse.model*, and color its nodes.
 
 .. _mt-action-library:
 
