@@ -27,6 +27,6 @@ When you are done editing, you can save your model by pressing the seventh butto
 
 Validating a Model
 ------------------
-To validate whether the structure of your model adheres to all constraints defined by the language, press the third-last button. If no message appears, it means all constraints are satisfied. Otherwise, a message appears detailing the constraint that failed. For example:
+To validate whether the structure of your model adheres to all constraints defined by the language, press the *validate* button on the *MainMenu* toolbar (after the *paste* button). If no message appears, it means all constraints are satisfied. Otherwise, a message appears detailing the first constraint or cardinality that failed. If it concerns a specific element, the message ends with the type and identifier of that element. For example:
 
 .. image:: img/validation_failed.png

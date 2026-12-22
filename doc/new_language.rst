@@ -235,9 +235,11 @@ The events that can trigger are:
 * **post-disconnect**, which triggers just after a link between two instances is deleted
 * **post-delete**, which triggers just after an instance is deleted
 * **post-edit**, which triggers just after an instance is edited
-* **verify**, which triggers when the user presses the *verify* button on the *MainMenu* toolbar
+* **validate**, which triggers when the user presses the *validate* button on the *MainMenu* toolbar. Only constraints are evaluated on this event: a local constraint is evaluated once for each instance of its class, and a global constraint is evaluated once for the whole model.
 
-.. note:: A constraint/action with no defined triggers will execute on the *verify* event. These constraints/actions should be updated to select the event explicitly.
+.. warning:: Actions never execute on the *validate* event, even though the editor allows it to be selected.
+
+.. note:: A constraint with no defined trigger is evaluated on the *validate* event. It should be updated to select the event explicitly. An action with no defined trigger never executes.
 
 .. _action-library:
 

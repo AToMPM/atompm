@@ -323,12 +323,13 @@ module.exports = {
 
     /**************************** MODEL VALIDATION *****************************/
     /* verifies that the current model satisfies (1) the min cardinalities set
-        by its metamodel(s) and (2) all global eventless constraints... returns
-        the first encountered discrepancy or nothing
+        by its metamodel(s) and (2) all 'validate' (or eventless) constraints...
+        returns the first encountered discrepancy or nothing
 
         1. count incoming and outgoing connections of each type for each node
         2. compare the above to the min cardinalities
-        3. run all global eventless constraints */
+        3. run the global constraints once, and the constraints of each type on
+            each of its nodes */
     'validateModel':
         function (_mmmk, model) {
             let inCounts = {};
@@ -424,11 +425,24 @@ module.exports = {
                 }
             }
 
+            /* no ids: a global constraint runs once, not once per node */
             for (let metamodel in metamodels) {
+                let constraints = metamodels[metamodel]['constraints'];
+                let isGlobal = (constraint) => constraint['targetType'] == '*';
 
-                let err = this.__runEventHandlers(_mmmk, metamodels[metamodel]['constraints'], ['validate'], [], 'constraint');
+                let err = this.__runEventHandlers(_mmmk, constraints.filter(isGlobal), ['validate'], [], 'constraint');
                 if (err)
                     return err;
+
+                let typeConstraints = constraints.filter((constraint) => !isGlobal(constraint));
+                for (let id in model.nodes) {
+                    if (this.__getMetamodel(model.nodes[id]['$type']) != metamodel)
+                        continue;
+
+                    err = this.__runEventHandlers(_mmmk, typeConstraints, ['validate'], [id], 'constraint');
+                    if (err)
+                        return {'$err': err['$err'] + ' for ' + model.nodes[id]['$type'] + '/' + id};
+                }
             }
         },
 
