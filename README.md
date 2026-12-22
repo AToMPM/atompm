@@ -37,12 +37,12 @@ To install AToMPM, follow these steps:
     * Use the pip package manager (comes with Python)
         * `pip3 install six requests python-socketio "python-socketio[client]" websocket-client`
 4. Download and install `node.js`
-    * Required version: >= 18.0
+    * Required version: >= 22.12
     * Use a package manager on Linux or visit [https://nodejs.org/en/download/](https://nodejs.org/en/download/)
 5. Download and extract the source files for the newest AToMPM release from [https://github.com/AToMPM/atompm/releases](https://github.com/AToMPM/atompm/releases)
 6. Ensure your terminal is in the root AToMPM folder (containing `httpwsd.js`)
 7. Run the command `npm install`
-    * If you do not need to run tests on AToMPM, you can run `npm install --production`
+    * If you do not need to run tests on AToMPM, you can run `npm install --omit=dev`
 
 ## Usage
 
