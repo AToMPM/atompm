@@ -17,17 +17,17 @@ async function wait_for_login_reply(client, error_div, timeout) {
     return error_text;
 }
 
-// Open AToMPM and wait until the page is ready to use: either the login
-// screen is shown, or the main menu and the toolbars that a new user's
-// preferences load ('autoloaded-toolbars' in users/(default)/prefs).
-async function open_atompm(client) {
+// Wait until the page is ready to use: either the login screen is shown, or
+// the main menu and the toolbars that a new user's preferences load
+// ('autoloaded-toolbars' in users/(default)/prefs). The toolbars load once the
+// server has set up the session; requests sent before that fail.
+async function wait_until_ready(client) {
     const toolbars = ['MainMenu/MainMenu', 'CompileMenu/CompileMenu',
         'TransformationController/TransformationController',
         'TransformationEditor/TransformationEditor'
     ].map(name => '/Toolbars/' + name + '.buttons.model')
         .concat('/Formalisms/Workflows/Workflow.buttons.model');
 
-    await client.url(client.launch_url);
     await client.waitUntil(async function () {
         return await client.execute(function (toolbars) {
             const login = document.getElementById('div_login');
@@ -35,6 +35,11 @@ async function open_atompm(client) {
                 || toolbars.every(id => document.getElementById('div_toolbar_' + id));
         }, [toolbars]);
     }, 10000, 20, 'AToMPM page not ready');
+}
+
+async function open_atompm(client) {
+    await client.url(client.launch_url);
+    await wait_until_ready(client);
 }
 
 // Try to log in through the login form. If the user exists with this
@@ -79,6 +84,7 @@ async function login(client, username, pass) {
 
     const error_text = await wait_for_login_reply(client, '#div_login_error', 10000);
     client.assert.strictEqual(error_text, '', "Login accepted");
+    await wait_until_ready(client);
 
     client.getTitle(function (title) {
         this.assert.ok(title.includes("AToMPM - [Unnamed]"), "AToMPM is opened - '" + title + "'");
