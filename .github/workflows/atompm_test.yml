@@ -58,8 +58,7 @@ jobs:
         DETECT_CHROMEDRIVER_VERSION: true
       
     - name: Install Python dependencies
-      run: |
-        pip install six wheel websocket-client python-socketio[client] python-socketio python-igraph
+      run: pip install -r mt/requirements.txt
 
     - name: Test MT server startup
       run: |
