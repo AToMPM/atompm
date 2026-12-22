@@ -38,9 +38,9 @@ class LQSRule(LRule):
         while True:
             # Apply the inner rule
             packet = self.inner_rule.packet_in(packet)
-            if not self.inner_rule.is_success:
-                if self.inner_rule.exception:
-                    self.exception = self.inner_rule.exception
+            # Only an exception ends the loop, not a failing inner rule
+            if self.inner_rule.exception:
+                self.exception = self.inner_rule.exception
                 return packet
             # Rule has been applied once, so it's a success anyway
             self.is_success = True

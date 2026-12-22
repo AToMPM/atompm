@@ -24,7 +24,7 @@ class CRule(Composer):
         self.packet = packet
         while not self.cruleEnd:
             result = self._step()
-            self.is_success = result if result != None else False
+            self.is_success = result == TC.SUCCEEDED
 
         return self.packet
 

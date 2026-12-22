@@ -52,7 +52,8 @@ class LSRule(LRule):
 
             # Apply the inner rule
             packet = self.inner_rule.packet_in(packet)
-            if not self.inner_rule.is_success:
+            # Only an exception ends the loop, not a failing inner rule
+            if self.inner_rule.exception:
                 self.exception = self.inner_rule.exception
                 return packet
 
@@ -127,7 +128,8 @@ class LSRule_r(LSRule):
                     return packet
             # Apply the inner rule
             packet = self.inner_rule.packet_in(packet)
-            if not self.inner_rule.is_success:
+            # Only an exception ends the loop, not a failing inner rule
+            if self.inner_rule.exception:
                 self.exception = self.inner_rule.exception
                 return packet
             if not self.outer_first:
