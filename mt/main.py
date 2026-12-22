@@ -25,6 +25,7 @@ def main(args) :
         return
 
     httpd.start()
+    print("Started Model Transformation Server")
 
 if __name__ == "__main__" :
     parser = argparse.ArgumentParser(description='Run the model transformation server.')
