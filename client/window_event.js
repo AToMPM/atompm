@@ -180,6 +180,13 @@ WindowEventHelper = function(){
 	};
 	
 	/**
+	 * Returns whether text can be typed into the element
+	 */
+	this.isTextField = function(element){
+		return element.isContentEditable || /^(INPUT|TEXTAREA)$/.test(element.tagName);
+	};
+	
+	/**
 	 * Process the key up event
 	 */
 	this.onKeyUp = function(event){
@@ -191,12 +198,12 @@ WindowEventHelper = function(){
 			processEvent( KEY_ALT, 0, __EVENT_KEYUP_ALT, event);
 		} else if( event.keyCode == KEY_TAB ){
 			processEvent( KEY_TAB, 0, __EVENT_KEYUP_TAB, event);
-		} else if( event.keyCode == KEY_DEL ){
-			processEvent( KEY_DEL, 0, __EVENT_KEYUP_DEL, event);
+		} else if( event.keyCode == KEY_DEL ||
+				// the key labelled "delete" on Mac keyboards is Backspace
+				(event.keyCode == KEY_BACKSPACE && !isTextField(event.target)) ){
+			processEvent( event.keyCode, 0, __EVENT_KEYUP_DEL, event);
 		} else if( event.keyCode == KEY_INS ){
 			processEvent( KEY_INS, 0, __EVENT_KEYUP_INS, event);
-		} else if( event.keyCode == KEY_CMD1 ||  event.keyCode == KEY_CMD2 || event.keyCode == KEY_CMD3 ){
-			processEvent( event.keyCode, 0, __EVENT_KEYUP_DEL, event);
 		} else if( event.keyCode == KEY_ESC ){
 			processEvent( KEY_ESC, 0, __EVENT_KEYUP_ESC, event);
 		} else if( event.keyCode == KEY_ENTER ) {
