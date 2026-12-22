@@ -398,6 +398,33 @@ GUIUtils = function(){
 		__canvasBehaviourStatechart.init();
 	};
 	
+	/* let the user drag a dialog by its title, which stays inside the window */
+	function makeMovable(dialog,title)
+	{
+		const MIN_VISIBLE = 100;
+		let grab = null;
+
+		// keep the focus, and so the caret, in the field being edited
+		title.addEventListener('mousedown', event => event.preventDefault());
+		title.addEventListener('pointerdown', event => {
+			if( event.button != 0 )
+				return;
+			const box = dialog.getBoundingClientRect();
+			grab = {'x':event.clientX - box.left, 'y':event.clientY - box.top};
+			title.setPointerCapture(event.pointerId);
+		});
+		title.addEventListener('pointermove', event => {
+			if( !grab )
+				return;
+			const clamp = (value,min,max) => Math.max(min, Math.min(value,max));
+			dialog.style.left = clamp(event.clientX - grab.x,
+				MIN_VISIBLE - dialog.offsetWidth, window.innerWidth - MIN_VISIBLE) + 'px';
+			dialog.style.top = clamp(event.clientY - grab.y,
+				0, window.innerHeight - title.offsetHeight) + 'px';
+		});
+		title.addEventListener('lostpointercapture', () => { grab = null; });
+	}
+
 	/**
 	 * Sets up a model popup window and displays it.
 	 * 
@@ -427,6 +454,7 @@ GUIUtils = function(){
 		div_title.attr("class", 'dialog_title');
 		div_title.append(GUIUtils.getTextSpan(title || ''));
 		dialog.append(div_title);
+		makeMovable(dialog.get(0), div_title.get(0));
 
 		elements.forEach( 
 				function(e) 

@@ -209,6 +209,45 @@ module.exports = {
         close_editor(client);
     },
 
+    'Move a dialog by its title': function (client) {
+        const dialog = "#div_dialog_0";
+        const title = dialog + " > .dialog_title";
+
+        // drag the title and pass on how far the dialog moved
+        function drag_title(target, check) {
+            client.getElementRect(dialog, before => {
+                client.findElement(title, element => {
+                    act(client, actions => actions.move({ origin: element.value }).press()
+                        .move({ duration: 100, ...target }).release()
+                        // no longer follows the mouse
+                        .move({ origin: 'pointer', x: 30, y: 30 }));
+                });
+                client.getElementRect(dialog, after => check(
+                    Math.round(after.value.x - before.value.x),
+                    Math.round(after.value.y - before.value.y), after.value));
+            });
+        }
+
+        load_toolbar(client, class_toolbar, class_button);
+        const class_div = canvas_utils.create_class(client, 200, 200, 0);
+        select(client, class_div);
+        open_editor(client, name_field, "Editing menu opens");
+        client.updateValue(name_field, "Moved");
+
+        drag_title({ origin: 'pointer', x: 250, y: 60 }, (dx, dy) => {
+            client.verify.deepStrictEqual([dx, dy], [250, 60], "Dialog follows the mouse");
+        });
+        // the mouse holds the middle of the title, so its top would go out
+        drag_title({ origin: 'viewport', x: 900, y: 2 }, (dx, dy, rect) => {
+            client.verify.strictEqual(rect.y, 0, "Title stays inside the window");
+        });
+
+        client.expect.element(name_field).value.to.equal("Moved");
+        client.click("#dialog_btn")
+            .waitForElementNotPresent("#dialog_btn", 2000, "Moved dialog can be accepted");
+        client.expect.element(class_div).text.to.contain("Moved");
+    },
+
     'Click ok in a dialog on top of another': function (client) {
         const rule_field = "#tr_rule > td:nth-child(2) > textarea";
         const file = "R_PacEat.model";
