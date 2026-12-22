@@ -33,9 +33,8 @@ class Rollbacker(Iterator):
             self.exception = TransformationException(e)
             self.exception.packet = packet
             self.exception.transformation_unit = self
-        finally:
-            self.iterations = 1
-            return packet
+        self.iterations = 1
+        return packet
 
     def next_in(self, packet):
         self.exception = None
@@ -48,23 +47,21 @@ class Rollbacker(Iterator):
                 return packet
             else:
                 try:
-                    packet.set_state(self.restore())
+                    packet.set_state(self._pop_checkpoint())
                     self.is_success = True
                 except Exception as e:
                     self.is_success = False
-                    self.excepion = TransformationException(e)
+                    self.exception = TransformationException(e)
                     self.exception.packet = packet
                     self.exception.transformation_unit = self
-                finally:
-                    return packet
+                return packet
         else:   # self.iterations == self.max_iterations
             try:
-                packet = self.restore()
+                packet = self.restore(packet)
                 self.is_success = True
-            except:
+            except Exception:
                 self.is_success = False
-            finally:
-                return packet
+            return packet
 
     def establish(self, packet):
         #        fileName = '%d.tc_state.%d' % (self._id, len(self.checkpoints))
@@ -74,7 +71,17 @@ class Rollbacker(Iterator):
         self.checkpoints.append(packet.copy_state(self.condition))
 
 
-    def restore(self):
+    def restore(self, packet):
+        '''
+            Puts the packet back in the state of the last checkpoint, and returns it.
+            The match sets of other conditions are kept, since enclosing rules still need them.
+        '''
+        checkpoint = self._pop_checkpoint()
+        packet.match_sets.pop(self.condition, None)
+        packet.set_state(checkpoint)
+        return packet
+
+    def _pop_checkpoint(self):
         #        with open(self.checkpoints[-1], 'r') as storage:
         #            packet = pickle.load(storage)
         #            return packet
@@ -87,6 +94,7 @@ class Rollbacker(Iterator):
         #        os.remove(self.checkpoints[-1])
         if len(self.checkpoints) > 0:
             del self.checkpoints[-1]
+            return
         raise Exception('There are no checkpoints to discard')
 
     def discard_all(self):

@@ -26,8 +26,12 @@ from ptcal.pytcore.rules.lqsrule import LQSRule
 from ptcal.pytcore.rules.lrule import LRule
 from ptcal.pytcore.rules.lsrule import LSRule
 from ptcal.pytcore.rules.srule import SRule
+from ptcal.pytcore.rules.xfrule import XFRule, XFRule_r
+from ptcal.pytcore.rules.xrule import XRule, XRule_r
+from ptcal.pytcore.rules.xsrule import XSRule, XSRule_r
 from ptcal.pytcore.tcore.matcher import Matcher
 from ptcal.pytcore.tcore.messages import Match, Packet, Pivots
+from ptcal.pytcore.tcore.rollbacker import Rollbacker
 
 
 def fill(graph, nodes, edges):
@@ -416,6 +420,139 @@ class OverlappingMatchesTest(unittest.TestCase):
         rule.packet_in(Packet(fill(Himesis('model'), {'a': 'A', 'b': 'B'}, [])))
         self.assertFalse(rule.is_success)
         self.assertIn('does not exist', str(rule.exception))
+
+
+class RollbackTest(unittest.TestCase):
+    RULES = (XRule, XRule_r, XFRule, XFRule_r, XSRule, XSRule_r)
+
+    def rule(self, cls, action=None, **kwargs):
+        '''A rule that deletes an A.'''
+        lhs = LHS({'0': 'A'})
+        rhs = RHS(lhs)
+        if action:
+            rhs[HC.MT_ACTION] = action
+        return cls(lhs, rhs, sendAndApplyDeltaFunc=ignore, **kwargs)
+
+    def packet(self, *labels):
+        return Packet(fill(Himesis('model'), {label: label[0].upper() for label in labels}, []))
+
+    def labels(self, packet):
+        return packet.graph.vs[HC.MT_LABEL] if packet.graph.vcount() else []
+
+    def test_rollbacker_restores_the_checkpoint(self):
+        for max_iterations in (1, 5):
+            with self.subTest(max_iterations=max_iterations):
+                unit = Rollbacker(LHS({'0': 'A'}), max_iterations)
+                packet = self.packet('a', 'b')
+                self.assertIs(packet, unit.packet_in(packet))
+                self.assertTrue(unit.is_success)
+                packet.graph.delete_vertices([0])
+                self.assertIs(packet, unit.next_in(packet))
+                self.assertTrue(unit.is_success)
+                self.assertEqual(['a', 'b'], self.labels(packet))
+
+    def test_rollbacker_without_checkpoint(self):
+        unit, packet = Rollbacker(LHS({'0': 'A'}), 5), self.packet('a')
+        self.assertIs(packet, unit.next_in(packet))
+        self.assertFalse(unit.is_success)
+        self.assertIn('no checkpoints to restore', str(unit.exception))
+
+    def test_rollbacker_reports_a_failed_checkpoint(self):
+        unit, packet = Rollbacker(LHS({'0': 'A'})), Packet(None)
+        self.assertIs(packet, unit.packet_in(packet))
+        self.assertFalse(unit.is_success)
+        self.assertIsNotNone(unit.exception)
+
+    def test_rollbacker_can_be_interrupted(self):
+        unit = Rollbacker(LHS({'0': 'A'}))
+        with mock.patch.object(unit, 'establish', side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            unit.packet_in(Packet())
+
+    def test_discard(self):
+        unit = Rollbacker(LHS({'0': 'A'}))
+        unit.packet_in(self.packet('a'))
+        unit.discard()
+        self.assertEqual([], unit.checkpoints)
+        self.assertRaises(Exception, unit.discard)
+
+    def test_xrule_tries_each_match_on_the_original_model(self):
+        for cls in (XRule, XRule_r):
+            with self.subTest(cls=cls.__name__):
+                rule, packet, left = self.rule(cls), self.packet('a1', 'a2', 'a3'), []
+                packet = rule.packet_in(packet)
+                while rule.is_success:
+                    left.append(tuple(self.labels(packet)))
+                    packet = rule.next_in(packet)
+                self.assertEqual([('a1', 'a2'), ('a1', 'a3'), ('a2', 'a3')], sorted(left))
+                self.assertIsNone(rule.exception)
+                self.assertEqual(['a1', 'a2', 'a3'], self.labels(packet))
+                self.assertEqual({}, packet.match_sets)
+
+    def test_xrule_stops_at_its_maximum(self):
+        rule, packet = self.rule(XRule, max_iterations=2), self.packet('a1', 'a2', 'a3')
+        packet = rule.packet_in(packet)
+        packet = rule.next_in(packet)
+        self.assertTrue(rule.is_success)
+        packet = rule.next_in(packet)
+        self.assertFalse(rule.is_success)
+        self.assertEqual(3, packet.graph.vcount())
+
+    def test_repeating_rules_are_undone_as_a_whole(self):
+        for cls in (XFRule, XFRule_r, XSRule, XSRule_r):
+            with self.subTest(cls=cls.__name__):
+                rule = self.rule(cls)
+                packet = rule.packet_in(self.packet('a1', 'a2', 'b'))
+                self.assertIsNone(rule.exception)
+                self.assertTrue(rule.is_success)
+                self.assertEqual(['b'], self.labels(packet))
+                packet = rule.next_in(packet)
+                self.assertIsNone(rule.exception)
+                self.assertEqual(['a1', 'a2', 'b'], self.labels(packet))
+
+    def test_failure_keeps_the_match_sets_of_other_rules(self):
+        for cls in self.RULES:
+            with self.subTest(cls=cls.__name__):
+                rule, packet = self.rule(cls), self.packet('b')
+                packet.match_sets['other'] = others = object()
+                self.assertIs(packet, rule.packet_in(packet))
+                self.assertIsNone(rule.exception)
+                self.assertFalse(rule.is_success)
+                self.assertEqual({'other': others}, packet.match_sets)
+
+    def test_exception_undoes_the_rule(self):
+        for cls in self.RULES:
+            applied_first = 0 if cls in (XRule, XRule_r) else 1
+            with self.subTest(cls=cls.__name__):
+                action = mock.Mock(side_effect=[[]] * applied_first + [Exception('broken action')])
+                rule = self.rule(cls, action)
+                packet = rule.packet_in(self.packet('a1', 'a2'))
+                self.assertIn('broken action', str(rule.exception))
+                self.assertFalse(rule.is_success)
+                self.assertEqual(['a1', 'a2'], self.labels(packet))
+
+    def test_exception_in_rematch_undoes_the_rule(self):
+        for cls in (XSRule, XSRule_r):
+            with self.subTest(cls=cls.__name__):
+                rule = self.rule(cls)
+                rule.M.condition[HC.MT_CONSTRAINT] = mock.Mock(side_effect=[True, Exception('broken condition')])
+                packet = rule.packet_in(self.packet('a1', 'a2'))
+                self.assertIn('broken condition', str(rule.exception))
+                self.assertFalse(rule.is_success)
+                self.assertEqual(['a1', 'a2'], self.labels(packet))
+
+    def test_unresolved_conflict_undoes_the_rule(self):
+        for cls in (XRule_r, XFRule_r, XSRule_r):
+            with self.subTest(cls=cls.__name__):
+                rule = self.rule(cls)
+                conflict = mock.Mock()
+                conflict.matches = [mock.Mock(is_dirty=lambda packet: True)]
+                packet = self.packet('a1', 'a2')
+                packet.match_sets['other'] = conflict
+                packet = rule.packet_in(packet)
+                self.assertIsNotNone(rule.exception)
+                self.assertFalse(rule.is_success)
+                self.assertEqual(['a1', 'a2'], self.labels(packet))
 
 
 if __name__ == '__main__':

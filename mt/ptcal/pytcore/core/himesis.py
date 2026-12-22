@@ -40,14 +40,15 @@ class Himesis(ig.Graph):
     def is_RAM_attribute(attr_name):
         return not attr_name.startswith('$')
 
-    def __init__(self, name='', num_nodes=0, edges=[]):
+    def __init__(self, name='', num_nodes=0, edges=[], **kwargs):
         """
             Creates a typed, attributed, directed, multi-graph.
             @param name: the name of this graph
             @param num_nodes: the total number of nodes. If not known, you can add more vertices later
             @param edges: the list of edges where each edge is a tuple representing the ids of the source and target nodes
+            @param kwargs: passed on to igraph, whose copy() needs it
         """
-        ig.Graph.__init__(self, directed=True, n=num_nodes, edges=edges)
+        ig.Graph.__init__(self, directed=True, n=num_nodes, edges=edges, **kwargs)
         if not name:
             name = self.__class__.__name__
         self.name = name
