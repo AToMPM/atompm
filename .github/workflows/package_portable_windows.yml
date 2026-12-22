@@ -78,7 +78,8 @@ jobs:
       - name: Sign up and run a transformation in Edge
         shell: bash
         run: |
-          export CHROMEDRIVER_PATH="$EDGEWEBDRIVER\\msedgedriver.exe"
+          export CHROMEDRIVER_PATH='C:\SeleniumWebDrivers\EdgeDriver\msedgedriver.exe'
+          ls -l "$CHROMEDRIVER_PATH"
           for test in 020_login 090_pacman_transformation; do
               node node_modules/nightwatch/bin/nightwatch -e run_headless_edge "tests/${test}_test.js"
           done
