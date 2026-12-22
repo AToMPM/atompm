@@ -37,6 +37,31 @@ module.exports = {
         model_utils.load_multiple_models(client, filenames);
     },
 
+    // restacking the canvas for every link makes large models time out
+    'Restack once per load': async function (client) {
+        await client.execute(function () {
+            window.times_added = new Map();
+            new MutationObserver(function (records) {
+                records.forEach(record => record.addedNodes.forEach(node =>
+                    window.times_added.set(node, (window.times_added.get(node) || 0) + 1)));
+            }).observe(__canvas.canvas, {childList: true});
+        });
+
+        await model_utils.load_model(client, 'Formalisms/Pacman', 'PacmanSimple.model');
+        await client.waitUntil(async function () {
+            return await client.execute(function () {
+                return Object.keys(__icons).length === 185 && Object.keys(__edges).length === 262;
+            });
+        }, 15000, 100, 'Model has all its icons and links');
+
+        // restacking per link would add each element over 262 times
+        const [elements, most_added] = await client.execute(function () {
+            return [window.times_added.size, Math.max(...window.times_added.values())];
+        });
+        client.assert.ok(elements > 262, 'Model is drawn (' + elements + ' elements)');
+        client.assert.ok(most_added < 10, 'Elements are not restacked per link (added ' + most_added + ' times at most)');
+    },
+
     'Rename model': function (client) {
 
         let filename = 'Formalisms/ClassicDEVS/ClassicDEVS.model';
