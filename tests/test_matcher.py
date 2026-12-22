@@ -18,6 +18,10 @@ from ptcal.pytcore.core.himesis import Himesis, HConstants as HC, \
 from ptcal.motifcontext import MotifContext
 from ptcal.pytcore.rules.arule import ARule
 from ptcal.pytcore.rules.bsrule import BSRule
+from ptcal.pytcore.rules.crule import CRule
+from ptcal.pytcore.rules.frule import FRule
+from ptcal.pytcore.rules.lfrule import LFRule
+from ptcal.pytcore.rules.lrule import LRule
 from ptcal.pytcore.tcore.matcher import Matcher
 from ptcal.pytcore.tcore.messages import Match, Packet, Pivots
 
@@ -51,6 +55,25 @@ def LHS(*args):
 
 def NAC(*args):
     return pattern(HimesisPreConditionPatternNAC, *args)
+
+
+def RHS(lhs, nodes=()):
+    '''A post-condition that only keeps these nodes of the LHS.'''
+    p = fill(HimesisPostConditionPattern('RHS'), dict(nodes), [])
+    p.pre = lhs
+    p.pre_labels = [node[HC.MT_LABEL] for node in lhs.vs]
+    p[HC.MISSING_METAMODELS] = lambda: []
+    p[HC.MT_ACTION] = lambda labels, graph: []
+    return p
+
+
+def set_pivot(pattern, label, direction, pivot):
+    pattern.vs[pattern.get_node_with_label(label)][direction] = pivot
+    return pattern
+
+
+def ignore(deltas):
+    pass
 
 
 def reads(*names):
@@ -149,17 +172,11 @@ class RuleTest(unittest.TestCase):
 
     def test_deleting_a_pivot_element_removes_the_pivot(self):
         lhs = LHS({'0': 'A'})
-        rhs = HimesisPostConditionPattern('RHS')
-        rhs.pre = lhs
-        rhs.pre_labels = ['0']
-        rhs[HC.MISSING_METAMODELS] = lambda: []
-        rhs[HC.MT_ACTION] = lambda labels, graph: []
-
         packet = Packet(fill(Himesis('model'), {'a': 'A', 'b': 'B'}, []))
         for node in packet.graph.vs:
             packet.global_pivots[node[HC.MT_LABEL]] = node[HC.GUID]
 
-        rule = ARule(lhs, rhs, lambda deltas: None)
+        rule = ARule(lhs, RHS(lhs), ignore)
         packet = rule.packet_in(packet)
         self.assertIsNone(rule.exception)
         self.assertTrue(rule.is_success)
@@ -178,6 +195,65 @@ class RuleTest(unittest.TestCase):
                 mock.patch('ptcal.motifcontext.ARule', lambda lhs, rhs, send: lhs):
             rule = MotifContext('T', ptcal).rules['1']['rule']
         self.assertEqual(['9', '10', '100'], rule.rules)
+
+    def test_exception_in_crule_is_kept(self):
+        motif = '/Formalisms/__Transformations__/Transformation/MoTif'
+        types = {'0': 'Start', '1': 'ARule', '2': 'EndFail', '3': 'initial', '4': 'fail'}
+        schedule = {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''},
+                                   'name': {'value': ''}, 'alias': {'value': ''}}
+                              for id, type in types.items()},
+                    'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42')]}
+        broken = SimpleNamespace(packet_in=lambda packet: packet, is_success=False, exception='broken rule')
+        ptcal = SimpleNamespace(
+            username='user', _transfData={'T': schedule}, sendAndApplyDelta=None,
+            _compiler=SimpleNamespace(compileRule=lambda _, name: {'lhs': None, 'rhs': None}))
+        with mock.patch('ptcal.motifcontext.ARule', lambda *args: broken):
+            rule = CRule(MotifContext('T', ptcal))
+        packet = rule.packet_in(Packet())
+        self.assertEqual(['broken rule'], packet.nested_exceptions)
+
+
+class OverlappingMatchesTest(unittest.TestCase):
+    '''Each A matches with the only B, which the first application deletes.'''
+
+    def check(self, rule, model={'a1': 'A', 'a2': 'A', 'b': 'B', 'c': 'C'}, skipped=1):
+        packet = rule.packet_in(Packet(fill(Himesis('model'), model, [])))
+        self.assertIsNone(rule.exception)
+        self.assertTrue(rule.is_success)
+        self.assertEqual(skipped, packet.skipped_matches)
+        self.assertNotIn('b', packet.graph.vs[HC.MT_LABEL])
+
+    def test_frule(self):
+        lhs = LHS({'0': 'A', '1': 'B'})
+        self.check(FRule(lhs, RHS(lhs, {'0': 'A'}), sendAndApplyDeltaFunc=ignore))
+
+    def test_frule_without_overlap(self):
+        lhs = LHS({'0': 'B'})
+        self.check(FRule(lhs, RHS(lhs), sendAndApplyDeltaFunc=ignore), {'b': 'B', 'b2': 'B'}, 0)
+
+    def test_lrule(self):
+        for pivot in (False, True):
+            with self.subTest(pivot=pivot):
+                query, lhs = LHS({'0': 'A', '1': 'B'}), LHS({'2': 'B'})
+                if pivot:
+                    set_pivot(query, '1', HC.MT_PIVOT_OUT, 'b')
+                    set_pivot(lhs, '2', HC.MT_PIVOT_IN, 'b')
+                self.check(LRule(query, ARule(lhs, RHS(lhs), ignore)))
+
+    def test_lfrule(self):
+        for outer_first in (False, True):
+            with self.subTest(outer_first=outer_first):
+                lhs, inner = LHS({'0': 'A', '1': 'B'}), LHS({'2': 'C'})
+                inner_rule = ARule(inner, RHS(inner, {'2': 'C'}), ignore)
+                self.check(LFRule(lhs, RHS(lhs, {'0': 'A'}), inner_rule, outer_first, ignore))
+
+    def test_missing_element_is_reported(self):
+        # The inner rule deletes an element of the match that is being applied
+        lhs, inner = LHS({'0': 'A', '1': 'B'}), LHS({'2': 'B'})
+        rule = LFRule(lhs, RHS(lhs, {'0': 'A'}), ARule(inner, RHS(inner), ignore), False, ignore)
+        rule.packet_in(Packet(fill(Himesis('model'), {'a': 'A', 'b': 'B'}, [])))
+        self.assertFalse(rule.is_success)
+        self.assertIn('does not exist', str(rule.exception))
 
 
 if __name__ == '__main__':

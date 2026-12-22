@@ -239,6 +239,7 @@ class PyTCoreAbstractionLayer :
                     if c['text'].startswith(TC.RULE_SUCCESS_MSG) or \
                             c['text'].startswith(TC.RULE_NOT_APPLICABLE_MSG) or \
                             c['text'].startswith(TC.RULE_FAILURE_MSG) or \
+                            c['text'].startswith(TC.RULE_EXCEPTION_MSG) or \
                             c['text'].startswith(TC.TRANSFORMATION_DONE) or \
                             c['text'].startswith(TC.REMOTE_APPLICATION_FAILURE) :
                         self._mtContexts[-1].setLastStepFeedbackReceived()
@@ -1088,6 +1089,14 @@ class PyTCoreAbstractionLayer :
             else:
                 (res,ai) = runRule(nr)
             self._mtContexts[-1].setLastStepApplicationInfo(ai)
+
+            for exception in self.packet.nested_exceptions:
+                self._aswPrintReq(TC.RULE_EXCEPTION_MSG + exception)
+            self.packet.nested_exceptions = []
+            if self.packet.skipped_matches > 0:
+                self._aswPrintReq(TC.SKIPPED_MATCHES_MSG + str(self.packet.skipped_matches) +
+                    " ("+self._mtContexts[-1]._lastStep['alias']+":"+self._mtContexts[-1]._lastStep['name']+")")
+                self.packet.skipped_matches = 0
 
             if ai == TC.FAILED and self.incUpdates:
                 ''' hergin :: motif-integration modify (which rule is not succeeded) '''
