@@ -488,6 +488,13 @@ function send_to_all(wid, msg){
         });
 }
 
+/** Disconnect all clients and close the http server.
+ *  Closing only the http server waits for the clients to leave. **/
+function close_session_manager(callback)
+{
+    socket_server.close(callback);
+}
+
 module.exports = {
     workers,
     responses,
@@ -495,5 +502,6 @@ module.exports = {
     workerIds2workerType,
     socket_server,
     init_session_manager,
+    close_session_manager,
     handle_http_message,
 }

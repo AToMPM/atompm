@@ -177,6 +177,8 @@ class HTTPServerThread(threading.Thread) :
 	def run(self):
 		logging.debug('HTTPServerThread start')
 		self.httpd = MultiThreadedHTTPServer(('127.0.0.1', MT_PORT), HTTPRequestHandler)
+		# pythonrunner.js waits for this message
+		print('Model transformation server listening on port: ' + str(MT_PORT), flush=True)
 		self.httpd.serve_forever()
 		self.httpd.socket.close()
 
