@@ -191,7 +191,8 @@ class MotifContext(TransformationContext) :
 				sequenceRuleList = []
 				rulesFile = self.t['nodes'][ruleID]['ref']['value']
 				self.ptcal._transfData[rulesFile] = utils.fread('/users/%s/%s' % (self.ptcal.username, rulesFile))
-				rulesOrdered = collections.OrderedDict(sorted(self.ptcal._transfData[rulesFile]['nodes'].items()))
+				rulesOrdered = collections.OrderedDict(
+					sorted(self.ptcal._transfData[rulesFile]['nodes'].items(), key=lambda node: int(node[0])))
 				for ruleId in rulesOrdered:
 					rule = self.ruleIdentifier(rulesOrdered, ruleId)
 					if rule != None:
