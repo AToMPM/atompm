@@ -457,6 +457,11 @@ function handle_http_message(url, req, resp){
 
 
 function send_to_all(wid, msg){
+    // the worker's last window may have left while it was still working
+    if (workerIds2socketIds[wid] === undefined) {
+        return;
+    }
+
     let _msg = {
         'changelog':msg['changelog'],
         'sequence#':msg['sequence#'],

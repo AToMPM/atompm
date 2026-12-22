@@ -17,6 +17,9 @@ class LQSRule(LRule):
             @param max_iterations: The maximum number of matches of the LHS.
         '''
         super(LQSRule, self).__init__(LHS, inner_rule, max_iterations)
+        # one match at a time, as in SRule: the next one is looked up in the
+        # changed model
+        self.M.max = 1
 
     def packet_in(self, packet):
         self.exception = None

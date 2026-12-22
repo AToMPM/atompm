@@ -22,6 +22,9 @@ class LSRule(LRule):
             @param max_iterations: The maximum number of matches of the LHS.
         '''
         super(LSRule, self).__init__(LHS, inner_rule, max_iterations)
+        # one match at a time, as in SRule: the next one is looked up in the
+        # changed model
+        self.M.max = 1
         self.W = Rewriter(condition=RHS,sendAndApplyDeltaFunc=sendAndApplyDeltaFunc)
         self.outer_first = outer_first
 
