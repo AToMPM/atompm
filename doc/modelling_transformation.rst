@@ -110,7 +110,7 @@ Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a
 #. **EndFail**: The end of the schedule (indicating failure). Can occur more than once, but the schedule ends when one of them is reached.
 #. **Sequence**: Executes the rules of the referenced transformation once each. It stops and fails as soon as one of them fails. The *success* and *fail* links in the referenced transformation are ignored: the rules are executed in the order of their identifiers.
 #. **BRule**: Allows for other steps to be nested. Executes (non-deterministically) one of the succeeding child steps. If a child step fails, another one is tried, and any changes the failed step made are kept. A CRule used as a child step should therefore check its conditions in its first rule.
-#. **CRule**: Nested transformation. The referenced transformation schedule is executed once. The CRule succeeds if that schedule ends in *EndSuccess*, and fails if it ends in *EndFail*. Changes made before it fails are kept.
+#. **CRule**: Nested transformation. The referenced transformation schedule is executed once. The CRule succeeds if that schedule ends in *EndSuccess*, and fails if it ends in *EndFail*. Changes made before it fails are kept. If a rule in a CRule that is used in a loop or branch ends in an error, the CRule and the enclosing step stop there. In any other schedule, a rule that ends in an error follows its *fail* link.
 #. **BSRule**: Executes (non-deterministically) one of the succeeding child steps until none of them succeeds.
 #. **LRule**: Loop rule. Executes a step for each match of a query. See :ref:`mt-loop-rules`.
 #. **LQSRule**: Executes a step for a match of a query, until no more matches can be found. See :ref:`mt-loop-rules`.
@@ -188,7 +188,7 @@ Use an LRule or LFRule if the iterations do not affect each other's matches. Use
 
 For an LFRule and LSRule, the *nested* attribute sets the order in each iteration. If it is 0, the base step changes the model before the loop step is executed. If it is 1 (the default), it does so after. The attribute has no effect on an LRule and LQSRule.
 
-A loop rule fails if the base step has no matches. If the loop step fails in an iteration, the loop continues with the next one, and the loop rule still succeeds. Only an error in the base or loop step, such as an exception in its code, stops the loop. An error inside a CRule is shown, but only counts as a failure of that step in the CRule's schedule, so the loop continues.
+A loop rule fails if the base step has no matches. If the loop step fails in an iteration, the loop continues with the next one, and the loop rule still succeeds. Only an error in the base or loop step, such as an exception in its code, stops the loop.
 
 Small examples of each loop rule can be found in */Formalisms/LCA-new*, in the folders *lrule*, *lqsrule*, *lfrule*, and *lsrule*. They can be executed on */Formalisms/LCA-new/samples/acmse.model*, and color its nodes.
 

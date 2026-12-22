@@ -200,9 +200,17 @@ class RuleTest(unittest.TestCase):
             rule = MotifContext('T', ptcal).rules['1']['rule']
         self.assertEqual(['9', '10', '100'], rule.rules)
 
-    def test_exception_in_crule_is_kept(self):
-        packet = crule(broken_rule()).packet_in(Packet())
-        self.assertEqual(['broken rule'], packet.nested_exceptions)
+    def test_exception_in_crule_is_passed_on(self):
+        # The CRule does not follow the 'fail' link of the broken rule
+        rule = crule(broken_rule(), end_after_fail='EndSuccess')
+        rule.packet_in(Packet())
+        self.assertEqual('broken rule', rule.exception)
+        self.assertFalse(rule.is_success)
+
+    def test_exception_in_crule_stops_brule(self):
+        rule = run(BRule([crule(broken_rule())]), {'b': 'B'})
+        self.assertEqual('broken rule', rule.exception)
+        self.assertFalse(rule.is_success)
 
     def test_crule_result_is_its_end_step(self):
         for success in (True, False):
@@ -219,10 +227,10 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(rule.is_success)
 
 
-def crule(inner):
+def crule(inner, end_after_fail='EndFail'):
     '''A CRule that runs one rule, and ends in EndSuccess or EndFail depending on its result.'''
     motif = '/Formalisms/__Transformations__/Transformation/MoTif'
-    types = {'0': 'Start', '1': 'ARule', '2': 'EndFail', '3': 'initial', '4': 'fail', '5': 'EndSuccess', '6': 'success'}
+    types = {'0': 'Start', '1': 'ARule', '2': end_after_fail, '3': 'initial', '4': 'fail', '5': 'EndSuccess', '6': 'success'}
     schedule = {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''},
                                'name': {'value': ''}, 'alias': {'value': ''}}
                           for id, type in types.items()},
@@ -267,12 +275,13 @@ class FailingInnerRuleTest(unittest.TestCase):
                     self.assertEqual(5 if kind == 'LQSRule' else 3, inner_rule.packet_in.call_count)
 
     def test_exception(self):
-        for kind, inner_rule, rule in self.loops(lambda _: broken_rule()):
-            with self.subTest(kind=kind):
-                run(rule, {'a1': 'A', 'a2': 'A', 'a3': 'A'})
-                self.assertEqual('broken rule', rule.exception)
-                self.assertFalse(rule.is_success)
-                self.assertEqual(1, inner_rule.packet_in.call_count)
+        for wrap in (lambda _: broken_rule(), lambda _: crule(broken_rule())):
+            for kind, inner_rule, rule in self.loops(wrap):
+                with self.subTest(kind=kind, inner=type(inner_rule).__name__):
+                    run(rule, {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+                    self.assertEqual('broken rule', rule.exception)
+                    self.assertFalse(rule.is_success)
+                    self.assertEqual(1, inner_rule.packet_in.call_count)
 
 
     def test_exception_in_later_iteration(self):

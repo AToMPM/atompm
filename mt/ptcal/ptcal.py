@@ -1090,9 +1090,6 @@ class PyTCoreAbstractionLayer :
                 (res,ai) = runRule(nr)
             self._mtContexts[-1].setLastStepApplicationInfo(ai)
 
-            for exception in self.packet.nested_exceptions:
-                self._aswPrintReq(TC.RULE_EXCEPTION_MSG + exception)
-            self.packet.nested_exceptions = []
             if self.packet.skipped_matches > 0:
                 self._aswPrintReq(TC.SKIPPED_MATCHES_MSG + str(self.packet.skipped_matches) +
                     " ("+self._mtContexts[-1]._lastStep['alias']+":"+self._mtContexts[-1]._lastStep['name']+")")
@@ -1101,7 +1098,7 @@ class PyTCoreAbstractionLayer :
             if ai == TC.FAILED and self.incUpdates:
                 ''' hergin :: motif-integration modify (which rule is not succeeded) '''
                 self._aswPrintReq(TC.RULE_FAILURE_MSG+" ("+self._mtContexts[-1]._lastStep['alias']+":"+self._mtContexts[-1]._lastStep['name']+")")
-            elif ai == TC.EXCEPTION and self.incUpdates:
+            elif ai == TC.EXCEPTION:
                 self._aswPrintReq(TC.RULE_EXCEPTION_MSG + res)
             else :
                 ''' hergin :: motif-integration :: start '''

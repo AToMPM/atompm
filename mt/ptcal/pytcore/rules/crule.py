@@ -95,7 +95,9 @@ class CRule(Composer):
                 pass
                 #self._aswPrintReq(TC.RULE_FAILURE_MSG+" ("+self._mtContexts[-1]._lastStep['alias']+":"+self._mtContexts[-1]._lastStep['name']+")")
             elif ai == TC.EXCEPTION :
-                self.packet.nested_exceptions.append(res)
+                # An exception ends the whole schedule, and is passed on to the enclosing rule
+                self.exception = res
+                self.cruleEnd = True
             else :
                 return True
                 #self._mtContexts[-1].setLastStepFeedbackReceived()
