@@ -75,6 +75,20 @@ module.exports = {
             }
         },
 
+        // Edge, to test the Windows package (package_portable_windows.yml).
+        // CHROMEDRIVER_PATH is then the path of msedgedriver.
+        run_headless_edge: {
+            extends: 'default',
+            desiredCapabilities: {
+                browserName: 'MicrosoftEdge',
+                'ms:edgeOptions': {
+                    prefs: prefs,
+                    args: ['headless', 'window-size=1920,1080', 'disable-gpu']
+                },
+                'ms:loggingPrefs': { browser: 'ALL' }
+            }
+        },
+
         // run_tests.sh --virtual-display: Chrome with its window, as large as
         // the virtual screen, so a screenshot of the screen shows its dialogs
         run_virtual_display: {

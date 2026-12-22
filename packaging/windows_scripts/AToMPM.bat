@@ -1,5 +1,5 @@
 @ECHO OFF
 TITLE AToMPM
-start Node.bat
-start Python.bat
-start Chrome.bat
+start "" "%~dp0Node.bat"
+start "" "%~dp0Python.bat"
+CALL "%~dp0Browser.bat"

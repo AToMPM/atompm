@@ -14,7 +14,10 @@ Please check [https://github.com/AToMPM/atompm/releases](https://github.com/AToM
 
 To run the portable version:
 * Extract it to a directory on your machine
-* Double-click on the `AToMPM.bat` file within the directory.
+* Double-click on the `AToMPM.bat` file within the directory. It opens AToMPM in Microsoft Edge, or in your default browser if Edge is not installed.
+* You can also use another browser (Firefox or Chrome): navigate to [http://localhost:8124/atompm](http://localhost:8124/atompm)
+
+It needs a 64-bit version of Windows 10 or later.
 
 ### Docker Container
 

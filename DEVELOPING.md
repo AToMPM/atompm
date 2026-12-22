@@ -63,6 +63,17 @@ Dependabot (`.github/dependabot.yml`) opens a pull request each month with the m
 
 The Python packages in `mt/requirements.txt` are updated by hand.
 
+The Windows package has its own versions of Python and Node.js, at the top of `packaging/package.sh`. Update them, with their checksums, before a release.
+
+## Making a Release
+
+1. Update the version number in `client/constants.js`, `doc/conf.py` and `package.json`, and push this to GitHub.
+2. Create a tag for the version, such as `git tag v0.10.0`, and push it. GitHub then publishes the Docker image and builds the Windows package.
+3. When the `PackagePortable` workflow has finished, download `atompm-portable.zip` from the page of its run, and try it on a Windows computer.
+4. Create a release on GitHub, and attach `atompm-portable.zip` to it.
+
+To build the Windows package yourself, commit your changes and run `packaging/package.sh` on Linux. It creates `build/atompm-portable.zip`. To test a branch on GitHub's Windows computers, start the `PackagePortable` workflow by hand for that branch.
+
 ## Architecture
 
 An architectural diagram is available in the documentation as `./doc/img/architecture.png`. It describes the major components of the client/server architecture of AToMPM, and indicates the type and pattern of communication.
