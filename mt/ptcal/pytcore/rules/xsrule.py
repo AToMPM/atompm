@@ -12,14 +12,15 @@ class XSRule(SRule):
     '''
         Applies the transformation as long as matches can be found with roll-back capability.
     '''
-    def __init__(self, LHS, RHS, max_iterations=INFINITY):
+    def __init__(self, LHS, RHS, max_iterations=INFINITY, sendAndApplyDeltaFunc=None):
         '''
             Applies the transformation on all matches found with roll-back capability.
             @param LHS: The pre-condition pattern (LHS + NACs).
             @param RHS: The post-condition pattern (RHS).
             @param max_iterations: The maximum number of times to match.
+            @param sendAndApplyDeltaFunc: Called with the changes, each time the rule is applied.
         '''
-        super(XSRule, self).__init__(LHS, RHS, max_iterations)
+        super(XSRule, self).__init__(LHS, RHS, max_iterations, sendAndApplyDeltaFunc)
         # max_iterations=1 because no all matches have been exhausted after first application
         self.B = Rollbacker(condition=LHS, max_iterations=1)
 
@@ -34,7 +35,7 @@ class XSRule(SRule):
         # Match
         packet = self.M.packet_in(packet)
         if not self.M.is_success:
-            packet = self.B.restore()
+            packet = self.B.restore(packet)
             if self.M.exception:
                 self.exception = self.M.exception
             elif self.B.exception:
@@ -43,7 +44,7 @@ class XSRule(SRule):
         # Choose the first match
         packet = self.I.packet_in(packet)
         if not self.I.is_success:
-            packet = self.B.restore()
+            packet = self.B.restore(packet)
             if self.I.exception:
                 self.exception = self.I.exception
             elif self.B.exception:
@@ -53,7 +54,8 @@ class XSRule(SRule):
             # Rewrite
             packet = self.W.packet_in(packet)
             if not self.W.is_success:
-                packet = self.B.restore()
+                packet = self.B.restore(packet)
+                self.is_success = False
                 if self.W.exception:
                     self.exception = self.W.exception
                 elif self.B.exception:
@@ -66,14 +68,17 @@ class XSRule(SRule):
             # Re-Match
             packet = self.M.packet_in(packet)
             if not self.M.is_success:
-                self.exception = self.M.exception
+                if self.M.exception:
+                    packet = self.B.restore(packet)
+                    self.exception = self.M.exception
+                    self.is_success = False
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)
             # No more iterations are left
             if not self.I.is_success:
                 if self.I.exception:
-                    packet = self.B.restore()
+                    packet = self.B.restore(packet)
                     if self.B.exception:
                         self.exception = self.B.exception
                     self.exception = self.I.exception
@@ -94,7 +99,8 @@ class XSRule_r(XSRule):
     '''
         Applies the transformation as long as matches can be found with roll-back capability.
     '''
-    def __init__(self, LHS, RHS, max_iterations=INFINITY, external_matches_only=False, custom_resolution=lambda packet: False):
+    def __init__(self, LHS, RHS, max_iterations=INFINITY, external_matches_only=False, custom_resolution=lambda packet: False,
+                 sendAndApplyDeltaFunc=None):
         '''
             Applies the transformation as long as matches can be found with roll-back capability.
             @param LHS: The pre-condition pattern (LHS + NACs).
@@ -102,8 +108,9 @@ class XSRule_r(XSRule):
             @param max_iterations: The maximum number of times to apply the rule.
             @param external_matches_only: Resolve conflicts ignoring the matches found in this FRule.
             @param custom_resolution: Override the default resolution function.
+            @param sendAndApplyDeltaFunc: Called with the changes, each time the rule is applied.
         '''
-        super(XSRule_r, self).__init__(LHS, RHS, max_iterations)
+        super(XSRule_r, self).__init__(LHS, RHS, max_iterations, sendAndApplyDeltaFunc)
         self.R = Resolver(external_matches_only=external_matches_only,
                           custom_resolution=custom_resolution)
 
@@ -118,7 +125,7 @@ class XSRule_r(XSRule):
         # Match
         packet = self.M.packet_in(packet)
         if not self.M.is_success:
-            packet = self.B.restore()
+            packet = self.B.restore(packet)
             if self.M.exception:
                 self.exception = self.M.exception
             elif self.B.exception:
@@ -127,7 +134,7 @@ class XSRule_r(XSRule):
         # Choose the first match
         packet = self.I.packet_in(packet)
         if not self.I.is_success:
-            packet = self.B.restore()
+            packet = self.B.restore(packet)
             if self.I.exception:
                 self.exception = self.I.exception
             elif self.B.exception:
@@ -137,7 +144,8 @@ class XSRule_r(XSRule):
             # Rewrite
             packet = self.W.packet_in(packet)
             if not self.W.is_success:
-                packet = self.B.restore()
+                packet = self.B.restore(packet)
+                self.is_success = False
                 if self.W.exception:
                     self.exception = self.W.exception
                 elif self.B.exception:
@@ -146,7 +154,9 @@ class XSRule_r(XSRule):
             # Resolve any conflicts if necessary
             packet = self.R.packet_in(packet)
             if not self.R.is_success:
+                packet = self.B.restore(packet)
                 self.exception = self.R.exception
+                self.is_success = False
                 return packet
             # Rule has been applied once, so it's a success anyway
             self.is_success = True
@@ -155,14 +165,17 @@ class XSRule_r(XSRule):
             # Re-Match
             packet = self.M.packet_in(packet)
             if not self.M.is_success:
-                self.exception = self.M.exception
+                if self.M.exception:
+                    packet = self.B.restore(packet)
+                    self.exception = self.M.exception
+                    self.is_success = False
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)
             # No more iterations are left
             if not self.I.is_success:
                 if self.I.exception:
-                    packet = self.B.restore()
+                    packet = self.B.restore(packet)
                     if self.B.exception:
                         self.exception = self.B.exception
                     self.exception = self.I.exception

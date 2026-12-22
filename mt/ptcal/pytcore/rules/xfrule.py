@@ -12,14 +12,15 @@ class XFRule(FRule):
     '''
         Applies the transformation on all matches found with roll-back capability.
     '''
-    def __init__(self, LHS, RHS, max_iterations=INFINITY):
+    def __init__(self, LHS, RHS, max_iterations=INFINITY, sendAndApplyDeltaFunc=None):
         '''
             Applies the transformation on all matches found with roll-back capability.
             @param LHS: The pre-condition pattern (LHS + NACs).
             @param RHS: The post-condition pattern (RHS).
             @param max_iterations: The maximum number of times to apply the rule.
+            @param sendAndApplyDeltaFunc: Called with the changes, each time the rule is applied.
         '''
-        super(XFRule, self).__init__(LHS, RHS, max_iterations)
+        super(XFRule, self).__init__(LHS, RHS, max_iterations, sendAndApplyDeltaFunc)
         # max_iterations=1 because no all matches have been exhausted after first application
         self.B = Rollbacker(condition=LHS, max_iterations=1)
 
@@ -88,7 +89,8 @@ class XFRule_r(XFRule):
     '''
         Applies the transformation on one match.
     '''
-    def __init__(self, LHS, RHS, max_iterations=INFINITY, external_matches_only=False, custom_resolution=lambda packet: False):
+    def __init__(self, LHS, RHS, max_iterations=INFINITY, external_matches_only=False, custom_resolution=lambda packet: False,
+                 sendAndApplyDeltaFunc=None):
         '''
             Applies the transformation on all matches found with roll-back capability.
             @param LHS: The pre-condition pattern (LHS + NACs).
@@ -96,8 +98,9 @@ class XFRule_r(XFRule):
             @param max_iterations: The maximum number of times to apply the rule.
             @param external_matches_only: Resolve conflicts ignoring the matches found in this FRule.
             @param custom_resolution: Override the default resolution function.
+            @param sendAndApplyDeltaFunc: Called with the changes, each time the rule is applied.
         '''
-        super(XFRule_r, self).__init__(LHS, RHS, max_iterations)
+        super(XFRule_r, self).__init__(LHS, RHS, max_iterations, sendAndApplyDeltaFunc)
         self.R = Resolver(external_matches_only=external_matches_only,
                           custom_resolution=custom_resolution)
 
@@ -140,7 +143,9 @@ class XFRule_r(XFRule):
             # Resolve any conflicts if necessary
             packet = self.R.packet_in(packet)
             if not self.R.is_success:
+                packet = self.B.restore(packet)
                 self.exception = self.R.exception
+                self.is_success = False
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)

@@ -190,7 +190,7 @@ class ModelAndRuleCompiler :
 
                 for id in pcm['nodes'] :
                     n = pcm['nodes'][id]
-                    matches = re.match('(.*)\.pattern/__p(.*)',n['$type']) or re.match('(.*)\.ramified/__p(.*)',n['$type'])
+                    matches = re.match(r'(.*)\.pattern/__p(.*)',n['$type']) or re.match(r'(.*)\.ramified/__p(.*)',n['$type'])
                     n['$type'] = matches.group(1)+'/'+matches.group(2)
                     n[HC.MT_LABEL] = n['__pLabel']['value']
                     del n['__pLabel']

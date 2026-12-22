@@ -90,7 +90,7 @@ class Utilities :
 		increment the numeric part of sequence# of the form 'src#number' '''
 	@staticmethod
 	def incrementSequenceNumber(sn) :
-		matches = re.match("(.*)#(\d*)",sn)
+		matches = re.match(r"(.*)#(\d*)",sn)
 		return matches.group(1)+'#'+str(int(matches.group(2))+1)
 
 
@@ -133,5 +133,5 @@ class Utilities :
 		returns the numeric part of sequence# of the form 'src#number' '''
 	@staticmethod
 	def sn2int(sn) :
-		return int(re.match(".*#(\d*)",sn).group(1))
+		return int(re.match(r".*#(\d*)",sn).group(1))
 
