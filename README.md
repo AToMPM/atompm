@@ -55,6 +55,7 @@ To run AToMPM on Windows, double-click on the `run.bat` script inside of the mai
 3. Open a browser (Firefox or Chrome) and navigate to [http://localhost:8124/atompm](http://localhost:8124/atompm)
 
 * The above steps are automated by the `run_AToMPM_local.sh` script
+* To use one terminal, replace the first two steps with `node httpwsd.js --with-python`. This also starts the model transformation server, and stops it when you press Ctrl+C.
 
 ## Bug Reporting/Feedback
 Please create an issue for your bug or feedback here: [https://github.com/AToMPM/atompm/issues](https://github.com/AToMPM/atompm/issues). Pull requests are also welcome.

@@ -600,10 +600,18 @@ let httpserver = _http.createServer(
 
 session_manager.init_session_manager(httpserver);
 
-let port = Number(process.env.ATOMPM_PORT) || 8124;
-httpserver.listen(port);
+function start_server()
+{
+	const port = Number(process.env.ATOMPM_PORT) || 8124;
+	httpserver.listen(port);
 
-logger.info("AToMPM listening on port: " + port);
-logger.info("```mermaid");
-logger.info("sequenceDiagram");
+	logger.info("AToMPM listening on port: " + port);
+	logger.info("```mermaid");
+	logger.info("sequenceDiagram");
+}
+
+if (argv["with-python"])
+	require("./pythonrunner").run_with_python(start_server, session_manager.close_session_manager);
+else
+	start_server();
 
