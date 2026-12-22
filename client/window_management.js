@@ -878,12 +878,8 @@ WindowManagement = function(){
 		dim_bg.css("display", 'inline');
 		dialog.css("display", 'block');
 		
-		dialog.css("left", document.body.scrollLeft + 
-									window.innerWidth/2 - 
-									dialog.width()/2 + "px");
-		dialog.css("top", document.body.scrollTop + 
-									window.innerHeight/2 - 
-									dialog.height()/2 + "px");
+		dialog.css("left", Math.max(0, (window.innerWidth - dialog.outerWidth())/2) + "px");
+		dialog.css("top", Math.max(0, (window.innerHeight - dialog.outerHeight())/2) + "px");
 		__setCanvasScrolling(false);
 	};
 	
