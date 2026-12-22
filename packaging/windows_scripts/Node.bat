@@ -1,4 +1,4 @@
 @ECHO OFF
 TITLE AToMPM
-CD ".\atompm"
+CD /D "%~dp0atompm"
 "..\platform\NodeJS\node.exe" httpwsd.js

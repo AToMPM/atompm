@@ -1,152 +1,72 @@
 #!/bin/bash
+# Builds the portable Windows version of AToMPM, on Linux, from the last commit:
+#     packaging/package.sh
+# The result is build/atompm-portable.zip. Needs git, curl, zip, unzip, npm, and
+# python3 with pip.
 
-#Steps when making a new release:
+set -euo pipefail
 
-#1. Update version number:
-#   i. In AToMPM - client/constants.js
-#   ii. In documentation - doc/conf.py
-#   iii. In Node - package.json
-#2. Create a new tag like v0.8.0 `git tag v0.8.0`
-#3. Push these changes to GitHub
-#4. Create a new release on GitHub
-#5. The packaging action (on GitHub) should have made an atompm-portable.zip file. Attach this to the release.
+# Versions to bundle. The checksums are published by python.org (in the .spdx.json
+# file next to the zip) and nodejs.org (in SHASUMS256.txt).
+python_version=3.14.8
+python_sha256=a93abe456ab01bd96d7a085b3cdb6566b3063f4241360d114142fbdb07f0a310
+node_version=24.24.0
+node_sha256=97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc
+# the Visual C++ files that igraph needs, which not every Windows computer has
+msvc_runtime_version=14.51.36231
 
-#platform
+cd "$(dirname "$0")/.."
+mkdir -p build/downloads
+downloads=$PWD/build/downloads
+target=$PWD/build/atompm-portable
+rm -rf "$target" "$target.zip"
+mkdir -p "$target/platform/Python/Lib/site-packages" "$target/atompm"
 
-winpython_url="https://github.com/winpython/winpython/releases/download/4.3.20210620/Winpython32-3.9.5.0dot.exe"
-nodejs_zip_url="https://nodejs.org/dist/v16.13.0/node-v16.13.0-win-x64.zip"
-chrome_url="https://github.com/portapps/ungoogled-chromium-portable/releases/download/92.0.4515.107-11/ungoogled-chromium-portable-win64-92.0.4515.107-11.7z"
-manual_url="https://media.readthedocs.org/pdf/atompm/latest/atompm.pdf"
-
-#$(curl --silent "https://api.github.com/repos/AToMPM/atompm/releases/latest" | grep -Po '"tag_name": "\K.*?(?=")')
-
-
-#exit on errors
-set -e
-
-echo "Packaging AToMPM"
-
-#echo $nodejs_zip_url
-#echo $portable_python_url
-#echo $igraph_whl_url
-
-# STEPS
-# 1. Download Python
-
-function get_WP() {
-    echo "Downloading WinPython"
-    
-    WP_file=$(basename $winpython_url)
-    echo $WP_file
-
-    if [ ! -f $WP_file ]; then
-        echo "Downloading $winpython_url" 
-        curl -O $winpython_url -L
+download() {
+    local url=$1 sha256=$2
+    local file=$downloads/${url##*/}
+    if ! echo "$sha256  $file" | sha256sum --check >/dev/null 2>&1; then
+        echo "Downloading $url"
+        curl --fail --silent --show-error --location --output "$file" "$url"
+        echo "$sha256  $file" | sha256sum --check --quiet
     fi
-
-    #   c. Install WinPython
-    7z x Winpython*.exe
-    
-    mkdir atompm-portable/platform/WinPython
-    mv WPy*/* ./atompm-portable/platform/WinPython/
-    
-    #   d. Install dependencies
-    wine atompm-portable/platform/WinPython/python*/python.exe -m pip install requests python-igraph six python-socketio python-socketio[client] websocket-client
-    
 }
 
-function get_nodejs() {
-    echo "Downloading NodeJS"
-    # 2. Download node.js https://nodejs.org/en/download/
-    #   a. Choose Windows Binary (.zip)
-
-    nodejs_file=$(basename $nodejs_zip_url)
-    echo $nodejs_file
-
-    if [ ! -f $nodejs_file ]; then
-        echo "Downloading $nodejs_zip_url" 
-        curl -O $nodejs_zip_url
-    fi
-
-    unzip -o $nodejs_file -d atompm-portable/platform/
-    mv atompm-portable/platform/node-v* atompm-portable/platform/NodeJS
-}
-
-# 3. Add ChromePortable
-
-function get_chrome() {
-    echo "Downloading PortableChrome"
-    chrome_file=$(basename $chrome_url)
-    echo $chrome_file
-
-    if [ ! -f $chrome_file ]; then
-        echo "Downloading $chrome_url" 
-        curl -O $chrome_url -L
-    fi
-    
-    mkdir ./atompm-portable/platform/ChromiumPortable
-    7z x ungoogled-chromium-*.7z -o./atompm-portable/platform/ChromiumPortable
-    
-    mv ./atompm-portable/platform/ChromiumPortable/ungoogled-chromium* ./atompm-portable/platform/ChromiumPortable/ChromiumPortable.exe
-
-}
-
-# 4. Add AToMPM files
-function add_atompm () {
-
-    echo "Adding AToMPM"
-    
-    rm -rf atompm-portable/atompm
-    cd atompm-portable
-    git clone --depth 1 https://github.com/AToMPM/atompm.git
-    cd atompm
-    rm -rf .git
-    
-    npm install --production
-    
-    cd ../..
-}
-
-
-# 5. Add Windows batch scripts
-
-function add_batch_scripts (){
-    echo "Adding batch scripts"
-    cp ./windows_scripts/*.bat atompm-portable/
-}
-# 6. Add manual
-
-function add_manual(){
-        echo "Adding manual"
-        manual_filename="atompm-userguide.pdf"
-        
-        curl $manual_url -o $manual_filename
-        cp $manual_filename atompm-portable/
-        rm $manual_filename
-}
-
-###MAIN######
-
-mkdir ./atompm-portable
-mkdir ./atompm-portable/platform
-
-if [ ! -d ./atompm-portable/platform/WinPython ]; then
-    get_WP
+echo "Adding AToMPM..."
+git archive HEAD | tar -x -C "$target/atompm"
+rm -rf "$target/atompm/.github"
+(cd "$target/atompm" && npm install --omit=dev --no-audit --no-fund)
+# npm runs on Linux here, so a compiled package would not work on Windows
+if find "$target/atompm/node_modules" -name '*.node' | grep .; then
+    echo "These npm packages are compiled for Linux."
+    exit 1
 fi
 
-if [ ! -d ./atompm-portable/platform/NodeJS ]; then
-    get_nodejs
-fi
+echo "Adding Node.js..."
+download "https://nodejs.org/dist/v$node_version/node-v$node_version-win-x64.zip" $node_sha256
+unzip -q "$downloads/node-v$node_version-win-x64.zip" -d "$target/platform"
+mv "$target/platform/node-v$node_version-win-x64" "$target/platform/NodeJS"
 
-if [ ! -d ./atompm-portable/platform/ChromiumPortable ]; then
-    get_chrome
-fi
+echo "Adding Python..."
+python=$target/platform/Python
+download "https://www.python.org/ftp/python/$python_version/python-$python_version-embed-amd64.zip" $python_sha256
+unzip -q "$downloads/python-$python_version-embed-amd64.zip" -d "$python"
+python3 -m pip install --quiet --no-compile --target "$python/Lib/site-packages" \
+    --platform win_amd64 --python-version "${python_version%.*}" --only-binary=:all: \
+    -r mt/requirements.txt "msvc-runtime==$msvc_runtime_version"
+# Windows looks for these next to python.exe
+for dll in msvcp140 vcomp140; do
+    mv "$python/Lib/site-packages/$dll.dll" "$python/"
+done
+# This version of Python imports only from the folders listed here
+pth=$(echo "$python"/python*._pth)
+printf '%s\r\n' "$(basename "$pth" ._pth).zip" . 'Lib\site-packages' '..\..\atompm\mt' 'import site' > "$pth"
 
-add_atompm
-add_batch_scripts
-#add_manual
+echo "Adding batch scripts..."
+for script in packaging/windows_scripts/*.bat; do
+    sed 's/\r*$/\r/' "$script" > "$target/$(basename "$script")"
+done
 
-#rm ./atompm-portable.zip
-
-#zip -r ./atompm-portable.zip atompm-portable/
-
+echo "Zipping..."
+(cd build && zip -q -r atompm-portable.zip atompm-portable)
+echo "Created build/atompm-portable.zip"

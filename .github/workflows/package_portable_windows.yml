@@ -1,38 +1,93 @@
-name: PackagePortable02
+name: PackagePortable
+
+# Builds the portable Windows version, and tests it on Windows. The zip file is
+# on the page of the run, under "Artifacts".
 
 on:
+  workflow_dispatch:
   push:
-#    paths-ignore:
-#      - 'doc/**'
-#      - '**.md'
     tags:
       - "v*.*.*"
 
+permissions:
+  contents: read
+
 jobs:
   package:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
-      - name: checkout
-        uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          path: 'atompm-portable\atompm'
-        
-      - name: run package script
+          node-version: 24
+
+      - name: Build the package
+        run: packaging/package.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/atompm-portable.zip
+          archive: false
+          if-no-files-found: error
+
+  test:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install the test tools
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: atompm-portable.zip
+          path: download
+          skip-decompress: true
+
+      - name: Extract to a folder with a space in its name
         run: |
-          copy .\atompm-portable\atompm\packaging\packaging.bat .
-          .\packaging.bat
-        
-      - name: Archive atompm-portable file
-        uses: actions/upload-artifact@v3
+          New-Item -ItemType Directory "extracted here"
+          tar -xf download/atompm-portable.zip -C "extracted here"
+
+      # GitHub's computers have the Visual C++ files installed, but users may not
+      - name: Check that igraph uses the bundled Visual C++ files
+        working-directory: extracted here/atompm-portable
+        run: |
+          platform/Python/python.exe -c "import igraph, time; print(igraph.__version__, flush=True); time.sleep(20)" &
+          Start-Sleep 8
+          $dlls = (Get-Process python).Modules | Where-Object ModuleName -in 'MSVCP140.dll', 'VCOMP140.DLL'
+          $dlls.FileName
+          if (($dlls | Where-Object FileName -like '*extracted here*').Count -ne 2) { exit 1 }
+
+      - name: Start AToMPM.bat, which should open Edge
+        working-directory: extracted here/atompm-portable
+        run: |
+          Start-Process cmd -ArgumentList '/c', 'AToMPM.bat'
+          curl.exe --fail --silent --show-error --output NUL --retry 30 --retry-delay 1 --retry-connrefused http://localhost:8124/atompm
+          Start-Sleep 10
+          Get-CimInstance Win32_Process -Filter "Name = 'node.exe' or Name = 'python.exe' or Name = 'msedge.exe'" | Format-List CommandLine
+          if (-not (Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' and CommandLine like '%localhost:8124/atompm%'")) { exit 1 }
+
+      - name: Sign up and run a transformation in Edge
+        shell: bash
+        run: |
+          export CHROMEDRIVER_PATH="$EDGEWEBDRIVER\\msedgedriver.exe"
+          for test in 020_login 090_pacman_transformation; do
+              node node_modules/nightwatch/bin/nightwatch -e run_headless_edge "tests/${test}_test.js"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
         with:
-          name: atompm-portable
-          path: .\atompm-portable
-          
-#      - name: create release
-#        uses: softprops/action-gh-release@v1
-#        with:
-#          files: ./packaging/atompm-portable/atompm-portable.zip
-          
-          
-          
-        
+          name: test-logs
+          path: |
+            logs
+            screenshots
+          if-no-files-found: ignore
