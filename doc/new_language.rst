@@ -151,7 +151,7 @@ A class or association can have attributes. These attributes are represented by 
     * *string*: a string
     * *boolean*: a boolean
     * *code*: a block of code
-    * *file<pattern>*: a string which specifies the locatation of a file (such as a model). Attribute values have to match the specified pattern.
+    * *file<pattern>*: a string which specifies the location of a file (such as a model). The pattern is a regular expression for the end of the path, which selects the files shown in the file browser. For example, *file<.*[.](png|svg)>* shows PNG and SVG images. A path that is typed in is not checked against the pattern.
     * *map<[keys...],[base-types...]>*: a dictionary with specified keys, and for each key, a value of the specified base-type.
     * *list<base-type>*: a list of base-type values.
     * *ENUM(options...)*: a choice of several options.
@@ -167,7 +167,7 @@ A class or association can have attributes. These attributes are represented by 
 
 .. warning:: When defining a map/ENUM, its keys/options are defined as a comma-separated list. Do NOT insert any whitespaces before or after the comma's, as these will be seen as part of the key/option name.
 
-Depending on the type, the editor presented to the user is different. For an int/float/string it is an input field, for code a text area, for a file the user is presented with a file browser, etc.
+Depending on the type, the editor presented to the user is different. For an int/float/string it is an input field, for code a text area, for a file it is an input field with a button (*...*) that opens a file browser, etc.
 
 .. _inheritance:
 
@@ -327,9 +327,9 @@ There are two "main" classes: **Icon** and **Link**. The first is a container fo
 #. *Path*
     * *segments* defines the segments of the path -- this allows for arbitrary shapes using the `SVG Paths <https://www.w3.org/TR/SVG/paths.html>`_ syntax.
 #. *Image*
-    * *src* specifies where the image can be found. This is a path relative to your user folder. It is recommended to put your images in your formalism folder (for example */Formalisms/<FormalismName>/images/*).
+    * *src* specifies where the image can be found. This is a path relative to your user folder. Type it in, or press the *...* button to choose a PNG, JPEG, GIF, BMP or SVG file. Images in models made before this button was added only have the input field; they keep working and do not need to be changed. It is recommended to put your images in your formalism folder (for example */Formalisms/<FormalismName>/images/*).
     * *width* defines the width of the image (in pixels).
-    * *height* defines the width of the image (in pixels).
+    * *height* defines the height of the image (in pixels).
     
 .. warning:: Scaling your elements with the geometry controls does not affect the size of the instantiated elements! You need to change the *width*/*height*/*r*/*rx*/*ry* attributes (depending on the element).
 

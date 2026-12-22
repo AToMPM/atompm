@@ -4,6 +4,7 @@ let model_utils = require('./model_utils');
 let page_utils = require('./page_utils');
 let mouse_tracking = require('./mouse_tracking.js');
 const div_utils = require("./div_utils");
+const { navigate_to_folder, expect_file, expect_no_file } = require('./file_dialog_utils');
 
 function get_all_attrs() {
     return "[\n" +
@@ -120,6 +121,48 @@ let assocs = [
     ]
 ];
 
+
+// Choose the image of an ImageIcon with the file picker next to its 'src'
+function pick_image(client, image_div) {
+    const src_field = "#tr_src > td:nth-child(2) > textarea";
+    const browse_button = "#tr_src button";
+    const picker = "#div_dialog_1";
+    const picker_ok = picker + " #dialog_btn";
+    const default_image = "/Formalisms/__LanguageSyntax__/ConcreteSyntax/defaultImage.png";
+    const file = "ghost.png";
+
+    client.click(image_div)
+        .waitForElementPresent('rect.canvas_selection', 2000, "Image selected")
+        .perform(function () {
+            return this.actions({ async: false }).sendKeys(client.Keys.INSERT);
+        })
+        .waitForElementPresent(browse_button, 5000, "Editing menu has an image picker");
+
+    // OK without choosing a file keeps the current image
+    client.click(browse_button)
+        .waitForElementPresent(picker_ok, 5000, "Image picker opens")
+        .click(picker_ok)
+        .waitForElementNotPresent(picker, 2000, "Image picker closes");
+    client.expect.element(src_field).value.to.equal(default_image);
+
+    client.click(browse_button)
+        .waitForElementPresent(picker_ok, 5000, "Image picker opens again");
+    client.expect.element(picker).text.to.contain("choose an image");
+    navigate_to_folder(client, "Formalisms/Pacman");
+    expect_no_file(client, "Pacman.defaultIcons.model");
+    client.click("#icons");
+    expect_file(client, file);
+    client.click("#" + div_utils.fix_selector(file))
+        .click(picker_ok)
+        .waitForElementNotPresent(picker, 2000, "Image picker closes");
+    client.expect.element(src_field).value.to.equal("/Formalisms/Pacman/icons/" + file);
+
+    client.click("#dialog_btn")
+        .waitForElementNotPresent("#dialog_btn", 3000, "Editing menu closes")
+        .waitForElementPresent(image_div + ' image[*|href$="/icons/' + file + '"]', 2000,
+            "Chosen image is drawn");
+    canvas_utils.deselect_all(client);
+}
 
 module.exports = {
     '@disabled': false,
@@ -396,6 +439,10 @@ module.exports = {
 
             canvas_utils.create_class(client, 20, 200, num_elements, getType(currSymbol));
             canvas_utils.deselect_all(client);
+
+            if (currSymbol === "ImageIcon") {
+                pick_image(client, symbolDiv);
+            }
 
             num_elements++;
 

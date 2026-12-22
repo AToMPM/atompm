@@ -271,6 +271,7 @@ GUIUtils = function(){
     
     this.getFileInput = function(code,pattern,className,rows){
         var string_input = this.getTextInput(code, className, rows);
+        var isImage = /\b(png|gif|svg)\b/.test(pattern);
         var extra_el = $('<button>');
         extra_el.attr("width", 16);
         extra_el.attr("height", 16);
@@ -279,12 +280,14 @@ GUIUtils = function(){
             var options = {'extensions':[pattern],
                            'multipleChoice':false,
                            'manualInput':false,
-                           'title':'choose a rule model',
-                           'startDir':'model'},
+                           'title':isImage ? 'choose an image' : 'choose a file',
+                           'startDir':isImage ? 'image' : 'model'},
                 callback =
                     function(fnames)
                     {
-                        string_input.val(fnames[0]);
+                        // OK without a selection keeps the current value
+                        if (fnames[0])
+                            string_input.val(fnames[0]);
                     };
             WindowManagement.openDialog(_FILE_BROWSER,options,callback);
             event.stopPropagation();
