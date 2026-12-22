@@ -25,6 +25,7 @@ from ptcal.pytcore.rules.lfrule import LFRule
 from ptcal.pytcore.rules.lqsrule import LQSRule
 from ptcal.pytcore.rules.lrule import LRule
 from ptcal.pytcore.rules.lsrule import LSRule
+from ptcal.pytcore.rules.srule import SRule
 from ptcal.pytcore.tcore.matcher import Matcher
 from ptcal.pytcore.tcore.messages import Match, Packet, Pivots
 
@@ -272,6 +273,39 @@ class FailingInnerRuleTest(unittest.TestCase):
                 self.assertEqual('broken rule', rule.exception)
                 self.assertFalse(rule.is_success)
                 self.assertEqual(1, inner_rule.packet_in.call_count)
+
+
+    def test_exception_in_later_iteration(self):
+        for kind, inner_rule, rule in self.loops(lambda _: breaks_second_time()):
+            with self.subTest(kind=kind):
+                run(rule, {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+                self.assertEqual('broken rule', rule.exception)
+                self.assertFalse(rule.is_success)
+                self.assertEqual(2, inner_rule.packet_in.call_count)
+
+    def test_exception_in_later_iteration_of_bsrule(self):
+        rule = run(BSRule([breaks_second_time()], 5), {'a': 'A'})
+        self.assertEqual('broken rule', rule.exception)
+        self.assertFalse(rule.is_success)
+
+    def test_exception_in_later_iteration_of_srule(self):
+        lhs = LHS({'0': 'A'})
+        rhs = RHS(lhs)
+        rhs[HC.MT_ACTION] = mock.Mock(side_effect=[[], Exception('broken action')])
+        rule = run(SRule(lhs, rhs, 5, ignore), {'a1': 'A', 'a2': 'A', 'a3': 'A'})
+        self.assertIn('broken action', str(rule.exception))
+        self.assertFalse(rule.is_success)
+
+
+def breaks_second_time():
+    rule = SimpleNamespace(is_success=True, exception=None, calls=0)
+    def packet_in(packet):
+        rule.calls += 1
+        if rule.calls == 2:
+            rule.is_success, rule.exception = False, 'broken rule'
+        return packet
+    rule.packet_in = packet_in
+    return rule
 
 
 def broken_rule():

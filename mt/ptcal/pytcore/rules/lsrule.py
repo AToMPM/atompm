@@ -47,21 +47,21 @@ class LSRule(LRule):
                 # Rewrite
                 packet = self.W.packet_in(packet)
                 if not self.W.is_success:
-                    self.exception = self.W.exception
+                    self._stop_iterating(self.W)
                     return packet
 
             # Apply the inner rule
             packet = self.inner_rule.packet_in(packet)
             # Only an exception ends the loop, not a failing inner rule
             if self.inner_rule.exception:
-                self.exception = self.inner_rule.exception
+                self._stop_iterating(self.inner_rule)
                 return packet
 
             if not self.outer_first:
                 # Rewrite
                 packet = self.W.packet_in(packet)
                 if not self.W.is_success:
-                    self.exception = self.W.exception
+                    self._stop_iterating(self.W)
                     return packet
             # Rule has been applied once, so it's a success anyway
             self.is_success = True
@@ -70,14 +70,13 @@ class LSRule(LRule):
             # Re-Match
             packet = self.M.packet_in(packet)
             if not self.M.is_success:
-                self.exception = self.M.exception
+                self._stop_iterating(self.M)
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)
             # No more iterations are left
             if not self.I.is_success:
-                if self.I.exception:
-                    self.exception = self.I.exception
+                self._stop_iterating(self.I)
                 return packet
 
 
@@ -119,29 +118,29 @@ class LSRule_r(LSRule):
                 # Rewrite
                 packet = self.W.packet_in(packet)
                 if not self.W.is_success:
-                    self.exception = self.W.exception
+                    self._stop_iterating(self.W)
                     return packet
                 # Resolve any conflicts if necessary
                 packet = self.R.packet_in(packet)
                 if not self.R.is_success:
-                    self.exception = self.R.exception
+                    self._stop_iterating(self.R)
                     return packet
             # Apply the inner rule
             packet = self.inner_rule.packet_in(packet)
             # Only an exception ends the loop, not a failing inner rule
             if self.inner_rule.exception:
-                self.exception = self.inner_rule.exception
+                self._stop_iterating(self.inner_rule)
                 return packet
             if not self.outer_first:
                 # Rewrite
                 packet = self.W.packet_in(packet)
                 if not self.W.is_success:
-                    self.exception = self.W.exception
+                    self._stop_iterating(self.W)
                     return packet
                 # Resolve any conflicts if necessary
                 packet = self.R.packet_in(packet)
                 if not self.R.is_success:
-                    self.exception = self.R.exception
+                    self._stop_iterating(self.R)
                     return packet
             # Rule has been applied once, so it's a success anyway
             self.is_success = True
@@ -150,12 +149,11 @@ class LSRule_r(LSRule):
             # Re-Match
             packet = self.M.packet_in(packet)
             if not self.M.is_success:
-                self.exception = self.M.exception
+                self._stop_iterating(self.M)
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)
             # No more iterations are left
             if not self.I.is_success:
-                if self.I.exception:
-                    self.exception = self.I.exception
+                self._stop_iterating(self.I)
                 return packet

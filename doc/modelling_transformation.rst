@@ -117,7 +117,7 @@ Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a
 #. **LFRule**: Executes a rule and a step for each match of the rule. See :ref:`mt-loop-rules`.
 #. **LSRule**: Executes a rule and a step, until no more matches of the rule can be found. See :ref:`mt-loop-rules`.
 
-Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default.
+Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default. If a repetition ends in an error, the step fails, even if earlier repetitions succeeded. Their changes are kept.
 
 .. _mt-pivots:
 

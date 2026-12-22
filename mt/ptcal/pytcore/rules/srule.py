@@ -39,7 +39,7 @@ class SRule(ARule):
             # Rewrite
             packet = self.W.packet_in(packet)
             if not self.W.is_success:
-                self.exception = self.W.exception
+                self._stop_iterating(self.W)
                 return packet
 
             # Rule has been applied once, so it's a success anyway
@@ -49,14 +49,13 @@ class SRule(ARule):
             # Re-Match
             packet = self.M.packet_in(packet)
             if not self.M.is_success:
-                self.exception = self.M.exception
+                self._stop_iterating(self.M)
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)
             # No more iterations are left
             if not self.I.is_success:
-                if self.I.exception:
-                    self.exception = self.I.exception
+                self._stop_iterating(self.I)
                 return packet
 
 
@@ -94,12 +93,12 @@ class SRule_r(SRule):
             # Rewrite
             packet = self.W.packet_in(packet)
             if not self.W.is_success:
-                self.exception = self.W.exception
+                self._stop_iterating(self.W)
                 return packet
             # Resolve any conflicts if necessary
             packet = self.R.packet_in(packet)
             if not self.R.is_success:
-                self.exception = self.R.exception
+                self._stop_iterating(self.R)
                 return packet
             # Rule has been applied once, so it's a success anyway
             self.is_success = True
@@ -108,12 +107,11 @@ class SRule_r(SRule):
             # Re-Match
             packet = self.M.packet_in(packet)
             if not self.M.is_success:
-                self.exception = self.M.exception
+                self._stop_iterating(self.M)
                 return packet
             # Choose another match
             packet = self.I.next_in(packet)
             # No more iterations are left
             if not self.I.is_success:
-                if self.I.exception:
-                    self.exception = self.I.exception
+                self._stop_iterating(self.I)
                 return packet
