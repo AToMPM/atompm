@@ -21,6 +21,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# jobs that need more ask for it themselves
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -80,3 +84,39 @@ jobs:
           ./screenshots/
           ./tests_output/
         if-no-files-found: ignore
+
+  # Merges Dependabot's minor and patch updates (.github/dependabot.yml) once the
+  # tests pass. Major versions, and pull requests that someone else has pushed
+  # to, wait for a maintainer.
+  merge-dependabot:
+    needs: test
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+    - name: Get the updated packages
+      id: metadata
+      uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+    - name: Merge minor and patch updates
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_URL: ${{ github.event.pull_request.html_url }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+      # Checks each package: the action's update-type output leaves out packages
+      # whose type it does not know. Merges only the commit that was tested.
+      run: |
+        if jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-minor" or .updateType == "version-update:semver-patch")' <<< "$UPDATES" > /dev/null; then
+          gh pr merge "$PR_URL" --merge --delete-branch --match-head-commit "$HEAD_SHA"
+        else
+          echo "::notice::Not merged automatically: a package has a major or unknown update type."
+          jq -r '.[] | "\(.dependencyName): \(.prevVersion) -> \(.newVersion) (\(.updateType))"' <<< "$UPDATES"
+        fi
