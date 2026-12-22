@@ -110,12 +110,14 @@ Rules are scheduled using a scheduling language. We use *MoTif*, which exposes a
 #. **EndFail**: The end of the schedule (indicating failure). Can occur more than once, but the schedule ends when one of them is reached.
 #. **Sequence**: Executes the rules of the referenced transformation once each. It stops and fails as soon as one of them fails. The *success* and *fail* links in the referenced transformation are ignored: the rules are executed in the order of their identifiers.
 #. **BRule**: Allows for other steps to be nested. Executes (non-deterministically) one of the succeeding child steps. If a child step fails, another one is tried, and any changes the failed step made are kept. A CRule used as a child step should therefore check its conditions in its first rule.
-#. **CRule**: Nested transformation. The referenced transformation schedule is executed once. The CRule succeeds if that schedule ends in *EndSuccess*, and fails if it ends in *EndFail*. Changes made before it fails are kept. If a rule in a CRule that is used in a loop or branch ends in an error, the CRule and the enclosing step stop there. In any other schedule, a rule that ends in an error follows its *fail* link.
+#. **CRule**: Nested transformation. The referenced transformation schedule is executed once. The CRule succeeds if that schedule ends in *EndSuccess*, and fails if it ends in *EndFail*. Changes made before it fails are kept. If a rule in a CRule that is used in a loop or branch ends in an error, or a link in its schedule is missing, the CRule and the enclosing step stop there. In any other schedule, a rule that ends in an error follows its *fail* link.
 #. **BSRule**: Executes (non-deterministically) one of the succeeding child steps until none of them succeeds.
 #. **LRule**: Loop rule. Executes a step for each match of a query. See :ref:`mt-loop-rules`.
 #. **LQSRule**: Executes a step for a match of a query, until no more matches can be found. See :ref:`mt-loop-rules`.
 #. **LFRule**: Executes a rule and a step for each match of the rule. See :ref:`mt-loop-rules`.
 #. **LSRule**: Executes a rule and a step, until no more matches of the rule can be found. See :ref:`mt-loop-rules`.
+
+Give each step both a *success* and a *fail* link. If the link that has to be followed is missing, the transformation stops with an error. If a step has no links at all, the schedule ends there, with the result of that step.
 
 Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default. If a repetition ends in an error, the step fails, even if earlier repetitions succeeded. Their changes are kept.
 

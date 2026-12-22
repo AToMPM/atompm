@@ -46,13 +46,11 @@ class CRule(Composer):
                     self._nestedCRules[ns['id']] = mtc.nestedCRule(ns['id'])
                 return dict(ns, rule=self._nestedCRules[ns['id']])
 
-            elif fulltype.startswith('/Formalisms/__Transformations__/Transformation/T-Core') or \
-                    fulltype.startswith('/Formalisms/__Transformations__/Transformation/MoTif'):
+        return ns
 
-                return ns
-
-        elif 'trafoResult' in ns:
-            return ns;
+    def _scheduleError(self, message) :
+        self.exception = 'failed to choose next rule in %s :: %s' % (self._mtContexts[-1].fname, message)
+        self.cruleEnd = True
 
     def _step(self) :
 
@@ -72,20 +70,21 @@ class CRule(Composer):
 
         try :
             nr = self._nextRule()
-        except Exception :
-            self.cruleEnd = True
+        except Exception as e :
+            self._scheduleError(e)
             return
 
-        if 'trafoResult' in nr:
+        # the last step has no links: the schedule ends with the result of that step
+        if nr.__class__ != {}.__class__ :
+            self.cruleEnd = True
+            return nr
+
+        elif 'trafoResult' in nr:
             self.cruleEnd = True
             return nr['trafoResult']
 
-        if nr.__class__ != {}.__class__ :
-            self.cruleEnd = True
-            return
-
         elif '$err' in nr :
-            self.cruleEnd = True
+            self._scheduleError(nr['$err'])
             return
 
         else :

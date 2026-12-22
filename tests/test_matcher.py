@@ -220,6 +220,25 @@ class RuleTest(unittest.TestCase):
                         self.assertEqual((success, exception), (rule.is_success, rule.exception))
                         self.assertEqual(runs, inner.packet_in.call_count)
 
+    def test_schedule_error_in_crule(self):
+        failing = SimpleNamespace(packet_in=lambda packet: packet, is_success=False, exception=None)
+        for link, message in {'initial': 'Start state is not connected',
+                              'fail': "step 'step' has no 'fail' link"}.items():
+            for depth in (0, 1):
+                with self.subTest(link=link, depth=depth):
+                    rule = crule(failing, depth=depth, without=[link])
+                    rule.packet_in(Packet())
+                    self.assertIn(message, str(rule.exception))
+                    self.assertFalse(rule.is_success)
+
+    def test_crule_without_end_step(self):
+        for success in (True, False):
+            with self.subTest(success=success):
+                inner = SimpleNamespace(packet_in=lambda packet: packet, is_success=success, exception=None)
+                rule = crule(inner, without=['success', 'fail'])
+                rule.packet_in(Packet())
+                self.assertEqual((success, None), (rule.is_success, rule.exception))
+
     def test_exception_in_crule_stops_brule(self):
         rule = run(BRule([crule(broken_rule())]), {'b': 'B'})
         self.assertEqual('broken rule', rule.exception)
@@ -240,13 +259,16 @@ class RuleTest(unittest.TestCase):
         self.assertTrue(rule.is_success)
 
 
-def crule(inner, end_after_fail='EndFail', depth=0):
+def crule(inner, end_after_fail='EndFail', depth=0, without=()):
     '''
         A CRule that runs one rule, and ends in EndSuccess or EndFail depending on its result.
         @param depth: How many other CRules the rule is nested in.
+        @param without: Links to leave out of the schedule of the rule, as in schedule().
     '''
     def fread(path):
-        return schedule('CRule' if int(path[-1]) < depth else 'ARule', end_after_fail, str(int(path[-1]) + 1))
+        level = int(path[-1])
+        return schedule('CRule' if level < depth else 'ARule', end_after_fail, str(level + 1),
+                        without if level == depth else ())
     ptcal = SimpleNamespace(
         username='user', _transfData={'0': fread('0')}, sendAndApplyDelta=None,
         _compiler=SimpleNamespace(compileRule=lambda _, name: {'lhs': None, 'rhs': None}))
@@ -263,14 +285,15 @@ def crule(inner, end_after_fail='EndFail', depth=0):
     return rule
 
 
-def schedule(step, end_after_fail, ref):
-    '''A schedule with one step.'''
+def schedule(step, end_after_fail, ref, without):
+    '''A schedule with one step, named 'step'. Its links are 'initial', 'success' and 'fail'.'''
     motif = '/Formalisms/__Transformations__/Transformation/MoTif'
     types = {'0': 'Start', '1': step, '2': end_after_fail, '3': 'initial', '4': 'fail', '5': 'EndSuccess', '6': 'success'}
     return {'nodes': {id: {'$type': motif + '/' + type, 'rule': {'value': ''}, 'ref': {'value': ref},
-                           'name': {'value': ''}, 'alias': {'value': ''}}
+                           'name': {'value': 'step'}, 'alias': {'value': ''}}
                       for id, type in types.items()},
-            'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42', '16', '65')]}
+            'edges': [{'src': src, 'dest': dest} for src, dest in ('03', '31', '14', '42', '16', '65')
+                      if not {types[src], types[dest]} & set(without)]}
 
 
 def run(rule, model):

@@ -384,6 +384,9 @@ class MotifContext(TransformationContext) :
 				def f(e) :
 					return e['src'] == targetLinkID
 				nodesAfterLastStep = list(filter(f,self.t['edges']))
+				if len(nodesAfterLastStep) == 0 :
+					raise RuntimeError("step '%s' has no '%s' link to follow" %
+						(self._lastStep['name'], resString.split('/')[-1]))
 
 				nextStepID = nodesAfterLastStep[0]['dest']
 
