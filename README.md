@@ -26,23 +26,16 @@ Usage instructions for connecting to this Docker container are in the `packaging
 
 To install AToMPM, follow these steps:
 1. Download and install the latest Python
-    * Python 2 is unsupported. Please use Python 3.
+    * Required version: >= 3.9
     * Use a package manager on Linux or visit [http://python.org/download/](http://python.org/download/)
-2. Download and install `python-igraph`
-    * Use the pip package manager (comes with Python)
-        * `pip3 install python-igraph`
-    * For Windows, you may need to install the compiled igraph core
-        * [http://www.lfd.uci.edu/~gohlke/pythonlibs/#python-igraph](http://www.lfd.uci.edu/~gohlke/pythonlibs/#python-igraph)
-3. Download and install the required libraries
-    * Use the pip package manager (comes with Python)
-        * `pip3 install six requests python-socketio "python-socketio[client]" websocket-client`
-4. Download and install `node.js`
-    * Required version: >= 18.0
+2. Download and install `node.js`
+    * Required version: >= 22.12
     * Use a package manager on Linux or visit [https://nodejs.org/en/download/](https://nodejs.org/en/download/)
-5. Download and extract the source files for the newest AToMPM release from [https://github.com/AToMPM/atompm/releases](https://github.com/AToMPM/atompm/releases)
-6. Ensure your terminal is in the root AToMPM folder (containing `httpwsd.js`)
-7. Run the command `npm install`
-    * If you do not need to run tests on AToMPM, you can run `npm install --production`
+3. Download and extract the source files for the newest AToMPM release from [https://github.com/AToMPM/atompm/releases](https://github.com/AToMPM/atompm/releases)
+4. Ensure your terminal is in the root AToMPM folder (containing `httpwsd.js`)
+5. Run the command `pip3 install -r mt/requirements.txt`
+6. Run the command `npm install`
+    * If you do not need to run tests on AToMPM, you can run `npm install --omit=dev`
 
 ## Usage
 
