@@ -298,6 +298,22 @@ function scroll_geometry_element(client, element, scrollAmount, scrollTimes) {
     }, [element, scrollAmount, scrollTimes]);
 }
 
+// Select everything in an area, by dragging a box around it from an empty spot.
+function select_area(client, x1, y1, x2, y2) {
+    ensure_nothing_selected(client, "select_area");
+    client.perform(function () {
+        const actions = this.actions({ async: false });
+        return actions
+            .move({ 'origin': 'viewport', 'x': x1, 'y': y1, 'duration': MOVE_MS })
+            .press(0)
+            .pause(20)
+            .move({ 'origin': 'viewport', 'x': x2, 'y': y2, 'duration': MOVE_MS })
+            .pause(20)
+            .release(0);
+    })
+        .waitForElementPresent('rect.canvas_selection', 2000, "Area selected");
+}
+
 function deselect_all(client) {
     // Esc twice: the first one may only close a menu or leave a mode
     client
@@ -332,5 +348,6 @@ module.exports = {
     delete_element,
     hit_control_element,
     scroll_geometry_element,
+    select_area,
     deselect_all,
 };
