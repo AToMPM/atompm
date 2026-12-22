@@ -208,4 +208,74 @@ module.exports = {
             .expect.element(rule_field).value.to.contain(file);
         close_editor(client);
     },
+
+    'Move a dialog by its title': function (client) {
+        const dialog = "#div_dialog_0";
+        const title = dialog + " > .dialog_title";
+
+        // drag the title and pass on how far the dialog moved
+        function drag_title(target, check) {
+            client.getElementRect(dialog, before => {
+                client.findElement(title, element => {
+                    act(client, actions => actions.move({ origin: element.value }).press()
+                        .move({ duration: 100, ...target }).release()
+                        // no longer follows the mouse
+                        .move({ origin: 'pointer', x: 30, y: 30 }));
+                });
+                client.getElementRect(dialog, after => check(
+                    Math.round(after.value.x - before.value.x),
+                    Math.round(after.value.y - before.value.y), after.value));
+            });
+        }
+
+        load_toolbar(client, class_toolbar, class_button);
+        const class_div = canvas_utils.create_class(client, 200, 200, 0);
+        select(client, class_div);
+        open_editor(client, name_field, "Editing menu opens");
+        client.updateValue(name_field, "Moved");
+
+        drag_title({ origin: 'pointer', x: 250, y: 60 }, (dx, dy) => {
+            client.verify.deepStrictEqual([dx, dy], [250, 60], "Dialog follows the mouse");
+        });
+        // the mouse holds the middle of the title, so its top would go out
+        drag_title({ origin: 'viewport', x: 900, y: 2 }, (dx, dy, rect) => {
+            client.verify.strictEqual(rect.y, 0, "Title stays inside the window");
+        });
+
+        client.expect.element(name_field).value.to.equal("Moved");
+        client.click("#dialog_btn")
+            .waitForElementNotPresent("#dialog_btn", 2000, "Moved dialog can be accepted");
+        client.expect.element(class_div).text.to.contain("Moved");
+    },
+
+    'Click ok in a dialog on top of another': function (client) {
+        const rule_field = "#tr_rule > td:nth-child(2) > textarea";
+        const file = "R_PacEat.model";
+        const file_dialog = "#div_dialog_1";
+        const file_ok = file_dialog + " > #dialog_btn";
+
+        load_toolbar(client, rule_toolbar, rule_button);
+        const rule_div = canvas_utils.create_class(client, 200, 200, 0, rule_type);
+        select(client, rule_div);
+        open_editor(client, rule_field, "Editing menu opens");
+
+        client.click("#tr_rule button")
+            .waitForElementPresent(file_ok, 2000, "File browser opens");
+        // the whole dialog has to fit: it can't be scrolled into view
+        client.getElementRect(file_dialog, dialog => {
+            client.execute("return window.innerHeight", [], height => {
+                client.verify.ok(dialog.value.y >= 0
+                    && dialog.value.y + dialog.value.height <= height.value,
+                    "File browser is inside the window: " + JSON.stringify(dialog.value));
+            });
+        });
+        navigate_to_folder(client, "Formalisms/Pacman/OpSem");
+        const file_div = "#" + div_utils.fix_selector(file);
+        client.waitForElementPresent(file_div, 2000, "Rule in the file browser")
+            .click(file_div)
+            .click(file_ok)
+            .waitForElementNotPresent(file_dialog, 2000, "Ok closes the file browser")
+            .expect.element(rule_field).value.to.contain(file);
+        close_editor(client);
+    },
 };

@@ -137,7 +137,7 @@ When in the **DEFAULT** state,
 |                                 | display the attribute editor).                                              |
 +---------------------------------+-----------------------------------------------------------------------------+
 
-The attribute editor is shown in the image below. In the editor, TAB changes focus to the next text entry. The ENTER key will accept the changes and close the editor window in most cases. However, pressing ENTER in a multi-line text area will produce a newline within the text.
+The attribute editor is shown in the image below. In the editor, TAB changes focus to the next text entry. The ENTER key will accept the changes and close the editor window in most cases. However, pressing ENTER in a multi-line text area will produce a newline within the text. Drag the title of the editor, or of any other dialog, to see the part of the model behind it.
 
 .. image:: img/attrib_editor.png
     :class: inline-image
