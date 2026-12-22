@@ -888,15 +888,21 @@ WindowManagement = function(){
 	};
 	
 	/**
-	 * Closes the modal dialog if it is currently opened (with arg js event)
-	 * Huseyin Ergin
-	 * HUSEYIN-ENTER
+	 * Clicks the ok button of the top dialog.
+	 * Returns false if it doesn't have one.
 	 */
-	this.closeDialog = function(ev)
+	this.clickOk = function()
 	{
-		if(ev!=null && ev.keyCode==13) {
-			$('#div_dialog_' + (__dialog_stack.length-1).toString() + " .okbutton").click();
-		}
+		let ok = $('#div_dialog_' + (__dialog_stack.length-1) + ' > #dialog_btn');
+		ok.click();
+		return ok.length > 0;
+	};
+	
+	/**
+	 * Closes the modal dialog if it is currently opened
+	 */
+	this.closeDialog = function()
+	{
         __dialog_stack.pop();
 		var dialog = $('#div_dialog_'+__dialog_stack.length);
         dialog.remove();

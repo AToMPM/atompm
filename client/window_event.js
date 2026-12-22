@@ -186,10 +186,62 @@ WindowEventHelper = function(){
 		return element.isContentEditable || /^(INPUT|TEXTAREA)$/.test(element.tagName);
 	};
 	
+	// The keys that were pressed in this window and are still held down
+	let heldKeys = new Set();
+	// Whether a held key was combined with another key or the mouse
+	let combined = false;
+	// Whether Enter was pressed on a button, which it then clicks
+	let enterOnButton = false;
+	// Whether the key being released is a command, and not e.g. the end of
+	// a shortcut like Ctrl+C
+	let isCommand = false;
+	
+	/**
+	 * Keep track of the held keys when a key is pressed
+	 */
+	this.trackKeyDown = function(event){
+		if( event.repeat )
+			return;
+		combined = heldKeys.size > 0;
+		heldKeys.add( event.keyCode );
+		if( event.keyCode == KEY_ENTER )
+			enterOnButton = event.target.tagName == 'BUTTON';
+	};
+	
+	/**
+	 * Keep track of the held keys when a key is released, and determine
+	 * whether that is a command
+	 */
+	this.trackKeyUp = function(event){
+		// a key can be pressed in another window and released in this one
+		isCommand = heldKeys.delete( event.keyCode );
+		
+		if( [KEY_SHIFT, KEY_CTRL, KEY_ALT].includes( event.keyCode ) )
+			isCommand = isCommand && ! combined;
+		else if( event.keyCode == KEY_ENTER )
+			isCommand = isCommand && ! enterOnButton;
+		
+		// on Mac, keys released while Cmd is held down are not reported
+		if( event.key == 'Meta' )
+			heldKeys.clear();
+	};
+	
+	/**
+	 * Keep track of the mouse being used while a key is held down
+	 */
+	this.trackMouse = function(){
+		combined = combined || heldKeys.size > 0;
+	};
+	
 	/**
 	 * Process the key up event
 	 */
 	this.onKeyUp = function(event){
+		if( ! isCommand ){
+			currentKeys[ event.keyCode ] = 0;
+			return;
+		}
+		
 		if( event.keyCode == KEY_SHIFT ){
 			processEvent( KEY_SHIFT, 0, __EVENT_KEYUP_SHIFT, event);
 		} else if( event.keyCode == KEY_CTRL ){
@@ -227,6 +279,7 @@ WindowEventHelper = function(){
 		for (let keyCode in currentKeys){
 			currentKeys[ keyCode ] = 0;
 		}
+		heldKeys.clear();
 	};
 	
 	/**
@@ -241,6 +294,12 @@ WindowEventHelper = function(){
 		window.onkeydown = this.onKeyDown;
 		window.onkeyup = this.onKeyUp;
 		window.onfocus = this.onfocus;
+		
+		// capture these events, since elements may stop them from bubbling
+		window.addEventListener('keydown', this.trackKeyDown, true);
+		window.addEventListener('keyup', this.trackKeyUp, true);
+		window.addEventListener('mousedown', this.trackMouse, true);
+		window.addEventListener('wheel', this.trackMouse, {capture: true, passive: true});
 	};
 	
 	return this;
