@@ -48,11 +48,18 @@ class Iterator(RulePrimitive):
         self.is_success = False
         packet.current = self.condition
         if self.iterations < self.max_iterations and packet.current in packet.match_sets:
-            if  len(packet.match_sets[self.condition].matches) == 0:
-                del packet.match_sets[self.condition]
-                return packet
+            match = None
+            while match is None:
+                if  len(packet.match_sets[self.condition].matches) == 0:
+                    del packet.match_sets[self.condition]
+                    return packet
+                match = self._choose(packet)
+                # Skip a match that lost an element in an earlier iteration
+                if not match.exists_in(packet.graph):
+                    match = None
+                    packet.skipped_matches += 1
             # Promote the selected match to be the match to rewrite
-            packet.match_sets[packet.current].match2rewrite = self._choose(packet)
+            packet.match_sets[packet.current].match2rewrite = match
             self._globalize_pivots(packet)
             self.iterations += 1
             self.is_success = True

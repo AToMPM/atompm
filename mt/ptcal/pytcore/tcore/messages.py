@@ -72,6 +72,8 @@ class Packet(Message):
         self.match_sets = {}             # holds of the matches for each pre-condition pattern already matched
         self.current = None              # points to the guid identifying the current match set
         self.global_pivots = Pivots()    # {pivot name: source node guid}
+        self.skipped_matches = 0         # matches not applied, since an earlier iteration deleted their elements
+        self.nested_exceptions = []      # exceptions of rules inside a CRule
 
     def __str__(self):
         ms = ''.join(['''
@@ -208,6 +210,17 @@ class Match(dict):
         cpy.update(copy.deepcopy(dict(self), memo))
         cpy.local_pivots = copy.deepcopy(self.local_pivots)
         return cpy
+
+    def exists_in(self, source_graph):
+        '''
+            Determines whether all the matched source model elements still exist.
+        '''
+        try:
+            for guid in self.values():
+                source_graph.get_node(guid)
+        except KeyError:
+            return False
+        return True
 
     def is_dirty(self, packet):
         '''

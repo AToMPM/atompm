@@ -27,6 +27,7 @@ class TConstants :
 	RULE_SUCCESS_MSG				= 'rule succeeded'
 	''' hergin :: motif-integration :: modify fail message '''
 	RULE_FAILURE_MSG				= 'rule failed'
+	SKIPPED_MATCHES_MSG			= 'WARNING :: matches skipped, because an earlier match of the rule deleted their elements :: '
 	RULE_NOT_APPLICABLE_MSG		= 'WARNING :: rule was not applicable'
 	TRANSFORMATION_DONE			= 'transformation(s) terminated with status :: '
 	TRANSFORMATION_STOPPED 		= 'transformation stopped'

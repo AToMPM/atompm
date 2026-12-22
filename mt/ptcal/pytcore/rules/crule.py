@@ -95,8 +95,7 @@ class CRule(Composer):
                 pass
                 #self._aswPrintReq(TC.RULE_FAILURE_MSG+" ("+self._mtContexts[-1]._lastStep['alias']+":"+self._mtContexts[-1]._lastStep['name']+")")
             elif ai == TC.EXCEPTION :
-                pass
-                #self._aswPrintReq(TC.RULE_EXCEPTION_MSG + res)
+                self.packet.nested_exceptions.append(res)
             else :
                 return True
                 #self._mtContexts[-1].setLastStepFeedbackReceived()
