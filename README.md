@@ -20,7 +20,7 @@ To run the portable version:
 
 At [https://github.com/AToMPM/atompm](https://github.com/AToMPM/atompm) on the right-hand side under the heading "Packages", there should be a Docker container named `atompm`. This container is automatically built when new AToMPM versions are created.
 
-Usage instructions for connecting to this Docker container are in the `packaging/docker` folder. There is also a `Dockerfile` in that directory to build the container yourself. 
+Usage instructions for connecting to this Docker container are in the `packaging/docker` folder. There is also a `Dockerfile` in that directory to build the container yourself. The `packaging/dockerPi` folder has instructions for a Raspberry Pi.
 
 ### Installation
 

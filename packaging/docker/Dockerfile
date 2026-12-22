@@ -1,39 +1,28 @@
-FROM ubuntu:rolling
+# Build this from the root of the repository:
+#     docker build -t atompm -f packaging/docker/Dockerfile .
 
-RUN apt-get update -y && \
-		apt-get upgrade -y
-		
-RUN apt-get install -y git
+FROM node:24-trixie-slim
 
-RUN apt-get install -y curl
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3 python3-venv && \
+    rm -rf /var/lib/apt/lists/*
 
-RUN DEBIAN_FRONTEND="noninteractive" apt-get -y install tzdata
+WORKDIR /opt/atompm
 
-RUN apt-get install -y zlib1g-dev libxml2-dev
+# Debian does not allow pip to install outside a virtual environment
+ENV PATH="/opt/venv/bin:$PATH"
+COPY mt/requirements.txt mt/
+RUN python3 -m venv /opt/venv && \
+    pip install --no-cache-dir -r mt/requirements.txt
 
-RUN apt-get install -y pkg-config
+COPY package.json package-lock.json ./
+RUN npm install --omit=dev
 
-RUN apt-get install -y python3 python3-pip
+COPY . .
 
-RUN pip3 install six
+# The export plugins write here, also when the container runs as another user
+RUN mkdir -p exported_to_ecore && chmod -R a+rwX exported_to_*
 
-RUN pip3 install python-igraph
-
-RUN pip3 install requests python-socketio python-socketio[client] websocket-client
-
-RUN apt-get install -y nodejs npm
-
-RUN mkdir /opt/atompm
-
-WORKDIR /opt/atompm/
-
-RUN git clone https://github.com/AToMPM/atompm.git .
-
-RUN npm install
-
-COPY run_AToMPM_local.sh ./run_AToMPM_local.sh
-
-# Port
 EXPOSE 8124
 
-CMD ["bash", "run_AToMPM_local.sh"]
+CMD ["bash", "packaging/docker/run_AToMPM_local.sh"]

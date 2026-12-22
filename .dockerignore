@@ -1,0 +1,22 @@
+# Local files that don't belong in the Docker image
+
+.git
+.github
+.claude
+.idea
+.venv
+venv
+node_modules
+**/__pycache__
+**/.autosave.*
+
+# accounts and models of local users
+users/*
+!users/(default)
+
+*.log
+**/logs
+**/screenshots
+**/tests_output
+exported_to_ecore
+TODO.md

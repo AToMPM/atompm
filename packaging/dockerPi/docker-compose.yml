@@ -1,11 +1,12 @@
 services:
   app:
-    user: <id>:<id>
-    image: atompm:latest
-    ports: 
+    image: atompm
+    build:
+      context: ../..
+      dockerfile: packaging/docker/Dockerfile
+    # the user who owns the `users` folder: the output of `id -u` and `id -g`
+    user: "1000:1000"
+    ports:
       - 8124:8124
-    working_dir: /opt/atompm
     volumes:
-      - ./files/tests_output:/opt/atompm/tests_output:rw
-      - ./files/logs:/opt/atompm/logs:rw
       - ../../users:/opt/atompm/users:rw

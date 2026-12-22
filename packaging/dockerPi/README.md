@@ -1,41 +1,32 @@
-# Instructions for AToMPM and Docker
+# Instructions for AToMPM with Docker Compose on a Raspberry Pi
 
- 
-## Building the Image
+This uses the same image as [packaging/docker](../docker/README.md), and keeps accounts and models in the `users` folder of this repository instead of in the container. It also works on other computers.
 
-1. Install [Docker](https://www.docker.com/).
+The Raspberry Pi needs a 64-bit operating system: there is no 32-bit ARM version of the Node.js image. Check that `uname -m` prints `aarch64`.
 
-1. Using docker's console, navigate to the root of this repository.
+## Starting AToMPM
 
-1. Build the docker image. This will download all dependencies you need to run AToMPM. You might need root access for this and the following commands.
+1. Install [Docker](https://www.docker.com/) with Docker Compose.
+1. Run `id -u` and `id -g`. If they don't both print `1000`, change `user` in `docker-compose.yml` to what they print.
+1. In the folder with `docker-compose.yml`, run `docker compose up -d --build`. The first time, this downloads everything AToMPM needs. Run it again after updating the repository.
+1. Open your browser and navigate to `http://localhost:8124/atompm`. From another computer, use the address of the Raspberry Pi instead of `localhost`.
 
-1. `docker build -t atompm:latest .`
-
-1. Export the docker image:
-
-   1. `docker save atompm:latest | gzip > atompmvm.tar.gz`
-
-## Loading the Image
+## Reading the Logs
 
 ```
-docker load < atompmvm.tar.gz
+docker compose logs -f
 ```
 
-## Running the Container with Docker Compose
+## Getting Exported Files
 
-1. The first time you want to run the container you need to update the docker-compose.yml
-   1. replace the <id> in the `user: <id>:<id>` entry with the user id that will run the container
-      1. you can get the user id by runing `id -u` in a console
-1. In the folder with the docker-compose.yml file
-   1. `docker compose up -d`
-1. Open your browser and navigate to `http://localhost:8124/`
+The export buttons write to `exported_to_...` folders in the container. Copy them out before running `docker compose down`, for example:
 
-this will create all log files in ./files from the location of the docker-compose.yml file
+```
+docker compose cp app:/opt/atompm/exported_to_ecore .
+```
 
-## Stoping the Container
+## Stopping AToMPM
 
-1. if you started the container with the -d option to run it in the background you can stop it with
-   1. `docker compose down` 
-
-
-
+```
+docker compose down
+```
