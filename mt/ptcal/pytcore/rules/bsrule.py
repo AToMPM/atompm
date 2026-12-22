@@ -25,6 +25,7 @@ class BSRule(Composer):
     def packet_in(self, packet):
         self.exception = None
         self.is_success = False
+        self.iterations = 0
 
         while self.iterations < self.max_iterations:
             # Re-apply the BRule

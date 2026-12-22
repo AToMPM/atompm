@@ -552,13 +552,8 @@ class HimesisPostConditionPattern(HimesisPattern):
             graph.delete_nodes(labels_to_delete)
 
             ''' hergin :: motif-integration start :: remove the deleted nodes from pivots list '''
-            for uuid in packet.global_pivots:
-                deleted=False
-                for toBeDeleted in rmnodes:
-                    if toBeDeleted['attrs']['$GUID__'] == packet.global_pivots[uuid]:
-                        del packet.global_pivots[uuid]
-                        deleted=True
-                        continue
-                if deleted:
-                    continue
+            deleted = [rmnode['attrs'][Himesis.Constants.GUID] for rmnode in rmnodes]
+            for pivot in list(packet.global_pivots):
+                if packet.global_pivots[pivot] in deleted:
+                    del packet.global_pivots[pivot]
             ''' hergin :: motif-integration end '''  

@@ -3,16 +3,21 @@ Copyright 2011 by the AToMPM team and licensed under the LGPL
 See COPYING.lesser and README.md in the root of this project for full details'''
 
 '''
-    Tests of rule matching with NACs. No server or browser needed:
+    Tests of rule matching with NACs, and of running rules. No server or browser needed:
         python3 tests/test_matcher.py
 '''
 
 import copy, os, sys, unittest, uuid
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mt'))
 
 from ptcal.pytcore.core.himesis import Himesis, HConstants as HC, \
-    HimesisPreConditionPatternLHS, HimesisPreConditionPatternNAC
+    HimesisPreConditionPatternLHS, HimesisPreConditionPatternNAC, HimesisPostConditionPattern
+from ptcal.motifcontext import MotifContext
+from ptcal.pytcore.rules.arule import ARule
+from ptcal.pytcore.rules.bsrule import BSRule
 from ptcal.pytcore.tcore.matcher import Matcher
 from ptcal.pytcore.tcore.messages import Match, Packet, Pivots
 
@@ -121,6 +126,58 @@ class CopyTest(unittest.TestCase):
                     self.assertEqual(vars(original), vars(cpy))
                     cpy['1'] = 'other'
                     self.assertNotIn('1', original)
+
+
+class RuleTest(unittest.TestCase):
+    def test_bsrule_counts_iterations_per_run(self):
+        class Branch:
+            exception = None
+
+            def packet_in(self, packet):
+                self.is_success = self.matches > 0
+                if self.is_success:
+                    self.matches -= 1
+                    self.applied += 1
+                return packet
+
+        branch = Branch()
+        rule = BSRule([branch], 5)
+        for matches, expected in ((3, 3), (3, 3), (9, 5)):
+            branch.matches, branch.applied = matches, 0
+            rule.packet_in(None)
+            self.assertEqual(expected, branch.applied)
+
+    def test_deleting_a_pivot_element_removes_the_pivot(self):
+        lhs = LHS({'0': 'A'})
+        rhs = HimesisPostConditionPattern('RHS')
+        rhs.pre = lhs
+        rhs.pre_labels = ['0']
+        rhs[HC.MISSING_METAMODELS] = lambda: []
+        rhs[HC.MT_ACTION] = lambda labels, graph: []
+
+        packet = Packet(fill(Himesis('model'), {'a': 'A', 'b': 'B'}, []))
+        for node in packet.graph.vs:
+            packet.global_pivots[node[HC.MT_LABEL]] = node[HC.GUID]
+
+        rule = ARule(lhs, rhs, lambda deltas: None)
+        packet = rule.packet_in(packet)
+        self.assertIsNone(rule.exception)
+        self.assertTrue(rule.is_success)
+        self.assertEqual(['b'], list(packet.global_pivots))
+
+    def test_sequence_orders_rules_by_numeric_id(self):
+        motif = '/Formalisms/__Transformations__/Transformation/MoTif'
+        sequence = {'nodes': {id: {'$type': motif + '/ARule', 'rule': {'value': id}}
+                              for id in ('10', '9', '100')}, 'edges': []}
+        main = {'nodes': {'1': {'$type': motif + '/Sequence', 'ref': {'value': 'S'},
+                                'name': {'value': ''}, 'alias': {'value': ''}}}, 'edges': []}
+        ptcal = SimpleNamespace(
+            username='user', _transfData={'T': main}, sendAndApplyDelta=None,
+            _compiler=SimpleNamespace(compileRule=lambda _, name: {'lhs': name, 'rhs': None}))
+        with mock.patch('ptcal.motifcontext.utils.fread', return_value=sequence), \
+                mock.patch('ptcal.motifcontext.ARule', lambda lhs, rhs, send: lhs):
+            rule = MotifContext('T', ptcal).rules['1']['rule']
+        self.assertEqual(['9', '10', '100'], rule.rules)
 
 
 if __name__ == '__main__':
