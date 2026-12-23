@@ -674,7 +674,7 @@ WindowManagement = function(){
 						Math.min(lines.length,__MAX_TEXTAREA_LINES) );
 			GUIUtils.setupAndShowDialog(
 					[input],
-					function() {return input.value;},
+					function() {return input.val();},
 					__TWO_BUTTONS,
 					'enter new text',
 					function(newVal)	
