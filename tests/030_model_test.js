@@ -19,6 +19,30 @@ module.exports = {
         model_utils.load_multiple_models(client, [filename]);
     },
 
+    'Edit SVG text on the canvas': function (client) {
+        const label = {locateStrategy: 'xpath', selector: "//*[local-name()='tspan' and text()='BaseDEVS']"};
+        const editor = '[id^="div_dialog_"] textarea';
+        const updated = 'RenamedBaseDEVS';
+        let target;
+
+        model_utils.load_multiple_models(client, ['Formalisms/ClassicDEVS/ClassicDEVS.model']);
+        client.waitForElementVisible(label, 5000, 'Original SVG label is visible')
+            .findElement(label, result => { target = result.value; })
+            .perform(function () {
+                return this.actions({async: false})
+                    .keyDown(client.Keys.SHIFT).move({origin: target, duration: 20})
+                    .press(1).release(1).keyUp(client.Keys.SHIFT);
+            })
+            .waitForElementVisible(editor, 5000, 'Shift+middle-click opens the text editor')
+            .assert.valueEquals(editor, 'BaseDEVS')
+            .updateValue(editor, updated)
+            .click('#dialog_btn')
+            .waitForElementNotPresent(editor, 5000, 'Text editor closes on OK')
+            .waitForElementVisible({locateStrategy: 'xpath',
+                selector: "//*[local-name()='tspan' and text()='RenamedBaseDEVS']"},
+                5000, 'The canvas shows the edited SVG label');
+    },
+
     'Load and save model': function (client) {
 
         let filename = 'Formalisms/ClassicDEVS/ClassicDEVS.model';
