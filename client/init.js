@@ -181,7 +181,7 @@ function __initClient()
 		function()
 		{  
 			__disconnected = true;
-			WindowManagement.openDialog(__FATAL_ERROR, 'lost connection to back-end');
+			WindowManagement.openDialog(__SESSION_LOST, 'lost connection to back-end: reload the page');
 		});
 
 

@@ -68,6 +68,12 @@ function count_nodes(file) {
     }
 }
 
+function press(client, key) {
+    client.perform(function () {
+        return this.actions({ async: false }).sendKeys(key);
+    });
+}
+
 module.exports = {
 
     before: function (client, done) {
@@ -121,6 +127,16 @@ module.exports = {
         // the user manual suggests this call for when the save button can't be used
         client.execute(() => _saveModel());
         client.expect.element('body').text.to.contain('not saved: lost connection to back-end').before(2000);
+
+        // Esc closes that error, but nothing closes the one below it
+        press(client, client.Keys.ESCAPE);
+        client.waitForElementNotPresent('#dialog_btn', 2000, "Esc closes the save error");
+        for (const key of ['ESCAPE', 'ENTER']) {
+            press(client, client.Keys[key]);
+            client.pause(200)
+                .assert.visible('#div_dialog_0', key + " leaves the lost connection dialog open");
+        }
+        client.assert.textContains('#div_dialog_0', 'reload the page');
     },
 
     after: function (client) {

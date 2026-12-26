@@ -533,6 +533,12 @@ WindowManagement = function(){
 		else if( type == __FATAL_ERROR )
 			error(args,true);
 	
+		else if( type == __SESSION_LOST )
+		{
+			error(args,true);
+			__dialog_stack[__dialog_stack.length-1].data('permanent', true);
+		}
+	
 		else if( type == _FILE_BROWSER )
 			/* args: extensions,manualInput,title,startDir */
 		{
@@ -892,6 +898,14 @@ WindowManagement = function(){
 		let ok = $('#div_dialog_' + (__dialog_stack.length-1) + ' > #dialog_btn');
 		ok.click();
 		return ok.length > 0;
+	};
+	
+	/**
+	 * Returns whether the top dialog must stay open until the page is reloaded
+	 */
+	this.isDialogPermanent = function()
+	{
+		return __dialog_stack[__dialog_stack.length-1].data('permanent') === true;
 	};
 	
 	/**

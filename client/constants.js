@@ -25,6 +25,7 @@ var __WEBPAGE__ = 'https://atompm.github.io/',
 	 _CUSTOM						= 7,
 	 _DICTIONARY_EDITOR 		= 8,
 	 _CLOUD_DATA_MANAGER		= 9,
+	 __SESSION_LOST			 	= 10,
 
 	 __TWO_BUTTONS			 	= 0,
 	 __ONE_BUTTON			 	= 1,
