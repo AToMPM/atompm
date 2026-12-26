@@ -180,6 +180,7 @@ function __initClient()
 	socket.on('disconnect', 
 		function()
 		{  
+			__disconnected = true;
 			WindowManagement.openDialog(__FATAL_ERROR, 'lost connection to back-end');
 		});
 

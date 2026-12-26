@@ -93,7 +93,7 @@ module.exports = {
     },
 
     'Lost connection keeps the backup': function (client) {
-        let nodes;
+        let nodes, dialogs;
         model_utils.load_multiple_models(client, [model]);
         client.waitUntil(() => {
             nodes = count_nodes(backup_file);
@@ -104,6 +104,9 @@ module.exports = {
         client.waitForElementVisible('#div_dialog_0', 10000, "Error dialog opens")
             .assert.textContains('#div_dialog_0', 'lost connection to back-end');
         client.perform(() => relay.restore());
+        client.execute(() => __dialog_stack.length, [], result => {
+            dialogs = result.value;
+        });
 
         // time for the page to reconnect, if it tries, and to autosave
         client.pause(6000 + 2 * AUTOSAVE_SECONDS * 1000)
@@ -111,6 +114,13 @@ module.exports = {
                 client.assert.strictEqual(count_nodes(backup_file), nodes,
                     "Backup still has all " + nodes + " elements");
             });
+        client.execute(() => __dialog_stack.length, [], result => {
+            client.assert.strictEqual(result.value, dialogs, "Autosave opens no more dialogs");
+        });
+
+        // the user manual suggests this call for when the save button can't be used
+        client.execute(() => _saveModel());
+        client.expect.element('body').text.to.contain('not saved: lost connection to back-end').before(2000);
     },
 
     after: function (client) {

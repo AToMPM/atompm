@@ -47,6 +47,7 @@ var __user = undefined,
 	__clientID,
 	__wid,
 	__aswid,
+	__disconnected = false,
 	__prefs,
 	__typeToCreate,
 	__loadedToolbars = {},
@@ -81,6 +82,9 @@ AtomPMClient = function(){
  */
 function __autosave(mode)
 {
+	if( __disconnected )
+		return;
+
 	if( mode == 'backup' )
 	{
 		if( __saveas )
@@ -298,6 +302,14 @@ function _loadToolbar(fname)
 		all changes are saved */
 function _saveModel(fname,backup,autosave)
 {
+	/* the session is gone, and after a server restart our worker id may belong
+		to someone else's session */
+	if( __disconnected )
+	{
+		WindowManagement.openDialog(_ERROR, 'not saved: lost connection to back-end');
+		return;
+	}
+
 	if( fname == undefined ) {
 		if (!autosave && (__saveas == undefined || __saveas == null)) {
 			var options = {'extensions':['\\.model'],

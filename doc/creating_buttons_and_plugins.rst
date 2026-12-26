@@ -167,7 +167,7 @@ for lists of choices.
 
 
 *function _saveModel([fname,backup])*
-  Persist a model, specified by its full path (relative to the current user's trunk), to the user's personal cloud space. If the *backup* flag is set, the provided filename will not be set as the current filename, and the window title will not be altered to indicate that changes have been saved.
+  Persist a model, specified by its full path (relative to the current user's trunk), to the user's personal cloud space. If the *backup* flag is set, the provided filename will not be set as the current filename, and the window title will not be altered to indicate that changes have been saved. Once the connection to the server is lost, nothing is saved and an error is shown.
 
 
 *function _setInvisibleMetamodels(mms)*
