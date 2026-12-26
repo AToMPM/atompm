@@ -10,6 +10,8 @@ const fs = require('fs');
 const net = require('net');
 const user_utils = require('./user_utils');
 const model_utils = require('./model_utils');
+const canvas_utils = require('./canvas_utils');
+const { wait_for_toolbar_button } = require('./page_utils');
 
 // run_tests.sh makes a fresh copy of this folder for each run
 const user_folder = './users/testuser/';
@@ -173,6 +175,29 @@ module.exports = {
             _saveModel();
         }, [model]);
         client.expect.element('body').text.to.contain('not saved: a model is still loading').before(2000);
+    },
+
+    'Unnamed model stays unnamed': async function (client) {
+        const formalism = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
+        const class_icon = '[id="' + formalism + '/ClassIcon"]';
+        const save_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/saveModel"]';
+        const unnamed_backup = user_folder + '.autosave.model';
+
+        set_autosave_mode('overwrite');
+        await user_utils.open_atompm(client);
+        model_utils.load_toolbar(client, [formalism]);
+        client.waitForElementPresent(class_icon, 2000, "Class button shown")
+            .click(class_icon);
+        canvas_utils.create_class(client, 100, 200, 0);
+
+        client.waitUntil(() => count_nodes(unnamed_backup) === 1, 10000, 100,
+            "Autosave writes a backup of the unnamed model");
+        client.pause(500)
+            .assert.titleContains('+ [Unnamed]');
+
+        wait_for_toolbar_button(client, save_button, "save");
+        client.click(save_button)
+            .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
     },
 
     after: function (client) {
