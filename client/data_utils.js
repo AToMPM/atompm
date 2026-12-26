@@ -388,10 +388,12 @@ DataUtils = function(){
 	/**
 	 * Saves the current model to the specified file
 	 */
-	this.savem = function(fname){
+	this.savem = function(fname, onresponse){
 		HttpUtils.httpReq(
 				'PUT',
-				HttpUtils.url(fname,__FORCE_GET));	
+				HttpUtils.url(fname,__FORCE_GET),
+				undefined,
+				onresponse);
 	};
 	
 	/**

@@ -78,6 +78,17 @@ function set_autosave_mode(mode) {
     fs.writeFileSync(user_folder + 'prefs', JSON.stringify(prefs, null, '\t'));
 }
 
+// Make a change, so that the model is unsaved.
+function draw_class(client) {
+    const formalism = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
+    const class_icon = '[id="' + formalism + '/ClassIcon"]';
+
+    model_utils.load_toolbar(client, [formalism]);
+    client.waitForElementPresent(class_icon, 2000, "Class button shown")
+        .click(class_icon);
+    canvas_utils.create_class(client, 100, 200, 0);
+}
+
 function press(client, key) {
     client.perform(function () {
         return this.actions({ async: false }).sendKeys(key);
@@ -178,17 +189,12 @@ module.exports = {
     },
 
     'Unnamed model stays unnamed': async function (client) {
-        const formalism = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
-        const class_icon = '[id="' + formalism + '/ClassIcon"]';
         const save_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/saveModel"]';
         const unnamed_backup = user_folder + '.autosave.model';
 
         set_autosave_mode('overwrite');
         await user_utils.open_atompm(client);
-        model_utils.load_toolbar(client, [formalism]);
-        client.waitForElementPresent(class_icon, 2000, "Class button shown")
-            .click(class_icon);
-        canvas_utils.create_class(client, 100, 200, 0);
+        draw_class(client);
 
         client.waitUntil(() => count_nodes(unnamed_backup) === 1, 10000, 100,
             "Autosave writes a backup of the unnamed model");
@@ -198,6 +204,21 @@ module.exports = {
         wait_for_toolbar_button(client, save_button, "save");
         client.click(save_button)
             .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
+    },
+
+    'Failed save stays unsaved': async function (client) {
+        // the server can't write to a name that is a folder
+        const folder = '/folder.model';
+        fs.mkdirSync(user_folder + folder);
+
+        set_autosave_mode('backup');
+        await user_utils.open_atompm(client);
+        draw_class(client);
+
+        client.execute(name => _saveModel(name), [folder])
+            .waitForElementVisible('#dialog_btn', 5000, "Save fails with an error")
+            .assert.textContains('#div_dialog_0', 'not saved')
+            .assert.titleContains('+ [Unnamed]');
     },
 
     after: function (client) {

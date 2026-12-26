@@ -350,7 +350,20 @@ function _saveModel(fname,backup,autosave)
 		return;
 	}
 
-	DataUtils.savem(fname);
+	const old_saveas = __saveas;
+	DataUtils.savem(fname, (statusCode, resp) => {
+		if( utils.isHttpSuccessCode(statusCode) )
+			return;
+		if( ! backup )
+		{
+			__saveas = old_saveas;
+			WindowManagement.setWindowTitle(true);
+		}
+		WindowManagement.openDialog(_ERROR, 'not saved: ' + resp);
+	});
+
+	/* not only once the server has answered, as workflows call __isSaved()
+		right after this function */
 	if( ! backup )
 	{
 		__saveas = fname;
