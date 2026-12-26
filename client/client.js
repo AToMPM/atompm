@@ -48,6 +48,7 @@ var __user = undefined,
 	__wid,
 	__aswid,
 	__disconnected = false,
+	__loading = false,
 	__prefs,
 	__typeToCreate,
 	__loadedToolbars = {},
@@ -82,7 +83,7 @@ AtomPMClient = function(){
  */
 function __autosave(mode)
 {
-	if( __disconnected )
+	if( __disconnected || __loading )
 		return;
 
 	if( mode == 'backup' )
@@ -264,11 +265,16 @@ function _loadModel(fname)
 			'invalid extension... loadable models are "*.model" files');
 	else
 	{
-		if( (matches = fname.match(/(.*)\.autosave\.(.+\.model)/)) )
-			__saveas = matches[1]+matches[2];
-		else
-			__saveas = fname;
-		DataUtils.loadm(fname);
+		const matches = fname.match(/(.*)\.autosave\.(.+\.model)/);
+		const saveas = matches ? matches[1]+matches[2] : fname;
+
+		__loading = true;
+		DataUtils.loadm(fname, false, loaded => {
+			__loading = false;
+			// after a failed load, the canvas still shows the old model
+			if( loaded )
+				__saveas = saveas;
+		});
 		if (__msg != '' && __msg != null)
 			WindowManagement.openDialog(_CUSTOM,{'widgets':[{'id':'1','type':'text','label':'text message','default':''}],"title":__msg});
 	}
@@ -307,6 +313,14 @@ function _saveModel(fname,backup,autosave)
 	if( __disconnected )
 	{
 		WindowManagement.openDialog(_ERROR, 'not saved: lost connection to back-end');
+		return;
+	}
+
+	/* the server may already have the new model, while __saveas is still the
+		old file */
+	if( __loading )
+	{
+		WindowManagement.openDialog(_ERROR, 'not saved: a model is still loading');
 		return;
 	}
 

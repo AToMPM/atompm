@@ -68,6 +68,14 @@ function count_nodes(file) {
     }
 }
 
+// Takes effect when the page is loaded.
+function set_autosave_mode(mode) {
+    const prefs = JSON.parse(fs.readFileSync(user_folder + 'prefs', 'utf8'));
+    prefs['autosave-delay'].value = AUTOSAVE_SECONDS;
+    prefs['autosave-mode'].value = mode;
+    fs.writeFileSync(user_folder + 'prefs', JSON.stringify(prefs, null, '\t'));
+}
+
 function press(client, key) {
     client.perform(function () {
         return this.actions({ async: false }).sendKeys(key);
@@ -77,9 +85,7 @@ function press(client, key) {
 module.exports = {
 
     before: function (client, done) {
-        const prefs = JSON.parse(fs.readFileSync(user_folder + 'prefs', 'utf8'));
-        prefs['autosave-delay'].value = AUTOSAVE_SECONDS;
-        fs.writeFileSync(user_folder + 'prefs', JSON.stringify(prefs, null, '\t'));
+        set_autosave_mode('backup');
 
         const url = new URL(client.launch_url);
         relay.start(new URL(client.launch_url), port => {
@@ -137,6 +143,36 @@ module.exports = {
                 .assert.visible('#div_dialog_0', key + " leaves the lost connection dialog open");
         }
         client.assert.textContains('#div_dialog_0', 'reload the page');
+    },
+
+    'Failed load leaves the file alone': async function (client) {
+        const broken_model = '/missing_metamodel.model';
+        const broken_file = user_folder + broken_model;
+        const broken_text = fs.readFileSync(user_folder + model, 'utf8')
+            .replaceAll('/__Examples__/Formalisms/', '/__Examples__/Missing/');
+        fs.writeFileSync(broken_file, broken_text);
+
+        set_autosave_mode('overwrite');
+        await user_utils.open_atompm(client);
+        model_utils.load_multiple_models(client, [model]);
+
+        client.execute(name => _loadModel(name), [broken_model])
+            .waitForElementVisible('#dialog_btn', 5000, "Load fails with an error")
+            .assert.textContains('#div_dialog_0', 'File not found')
+            .click('#dialog_btn')
+            .pause(3 * AUTOSAVE_SECONDS * 1000)
+            .perform(() => {
+                client.assert.ok(fs.readFileSync(broken_file, 'utf8') === broken_text,
+                    "Autosave didn't change the file that failed to load");
+            })
+            .assert.titleContains(model);
+
+        // a save during a load could write the new model into the old file
+        client.execute(name => {
+            _loadModel(name);
+            _saveModel();
+        }, [model]);
+        client.expect.element('body').text.to.contain('not saved: a model is still loading').before(2000);
     },
 
     after: function (client) {

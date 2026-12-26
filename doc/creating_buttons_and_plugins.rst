@@ -66,7 +66,7 @@ Note that several button toolbar models which make exhaustive use of these funct
 
 
 *function _loadModel(fname)*
-    Load a model, specified by its full path (relative to the current user's trunk), overwriting the current model, if any.
+    Load a model, specified by its full path (relative to the current user's trunk), overwriting the current model, if any. If this fails, the current model and its filename stay as they are. Nothing can be saved while a model is loading.
 
 
 *function _loadToolbar(fname)*
