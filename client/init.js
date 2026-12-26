@@ -53,7 +53,9 @@ function __initClient()
     let socket = io(
         {
             // 'port':8124,
-            'reconnect': false,
+            // the server ends the session on a disconnect, so a new connection
+            // would get an empty one while the page still shows the old model
+            'reconnection': false,
             'timeout': 200000
         });
 
@@ -166,6 +168,13 @@ function __initClient()
 							});
 					});
 			}
+		});
+
+	// without reconnection, a failed first connection is not tried again
+	socket.on('connect_error',
+		function()
+		{
+			WindowManagement.openDialog(__FATAL_ERROR, 'could not connect to back-end');
 		});
 
 	socket.on('disconnect', 

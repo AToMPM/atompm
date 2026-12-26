@@ -1,0 +1,119 @@
+/*
+ * This file is part of AToMPM - A Tool for Multi-Paradigm Modelling
+ * Copyright 2011 by the AToMPM team and licensed under the LGPL
+ * See COPYING.lesser and README.md in the root of this project for full details
+ */
+
+// Autosave must never replace a model on disk with a different one.
+
+const fs = require('fs');
+const net = require('net');
+const user_utils = require('./user_utils');
+const model_utils = require('./model_utils');
+
+// run_tests.sh makes a fresh copy of this folder for each run
+const user_folder = './users/testuser/';
+const model = '/__Examples__/Models/traffic.model';
+const backup_file = user_folder + '__Examples__/Models/.autosave.traffic.model';
+
+const AUTOSAVE_SECONDS = 1;
+
+// The browser reaches the server through this relay, so that a test can cut the
+// connection. Chrome's own offline mode leaves open sockets connected.
+const relay = {
+    sockets: new Set(),
+    connected: true,
+
+    start(server_url, done) {
+        this.server = net.createServer(browser => {
+            if (!this.connected) {
+                browser.destroy();
+                return;
+            }
+            const server = net.connect(server_url.port, server_url.hostname);
+            for (const [socket, other] of [[browser, server], [server, browser]]) {
+                this.sockets.add(socket);
+                socket.on('error', () => {});
+                socket.on('close', () => {
+                    this.sockets.delete(socket);
+                    other.destroy();
+                });
+                socket.pipe(other);
+            }
+        });
+        this.server.listen(0, () => done(this.server.address().port));
+    },
+
+    cut() {
+        this.connected = false;
+        this.sockets.forEach(socket => socket.destroy());
+    },
+
+    restore() {
+        this.connected = true;
+    },
+
+    stop() {
+        this.cut();
+        this.server.close();
+    }
+};
+
+function count_nodes(file) {
+    // a save may be halfway through writing the file
+    try {
+        return Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).asm.nodes).length;
+    } catch (e) {
+        return undefined;
+    }
+}
+
+module.exports = {
+
+    before: function (client, done) {
+        const prefs = JSON.parse(fs.readFileSync(user_folder + 'prefs', 'utf8'));
+        prefs['autosave-delay'].value = AUTOSAVE_SECONDS;
+        fs.writeFileSync(user_folder + 'prefs', JSON.stringify(prefs, null, '\t'));
+
+        const url = new URL(client.launch_url);
+        relay.start(new URL(client.launch_url), port => {
+            url.port = port;
+            client.launch_url = url.href;
+            done();
+        });
+    },
+
+    beforeEach: async function (client) {
+        await user_utils.open_atompm(client);
+        await user_utils.ensure_logged_in(client);
+    },
+
+    'Login': async function (client) {
+        await user_utils.login(client);
+    },
+
+    'Lost connection keeps the backup': function (client) {
+        let nodes;
+        model_utils.load_multiple_models(client, [model]);
+        client.waitUntil(() => {
+            nodes = count_nodes(backup_file);
+            return nodes > 0;
+        }, 10000, 100, "Autosave writes a backup");
+
+        client.perform(() => relay.cut());
+        client.waitForElementVisible('#div_dialog_0', 10000, "Error dialog opens")
+            .assert.textContains('#div_dialog_0', 'lost connection to back-end');
+        client.perform(() => relay.restore());
+
+        // time for the page to reconnect, if it tries, and to autosave
+        client.pause(6000 + 2 * AUTOSAVE_SECONDS * 1000)
+            .perform(() => {
+                client.assert.strictEqual(count_nodes(backup_file), nodes,
+                    "Backup still has all " + nodes + " elements");
+            });
+    },
+
+    after: function (client) {
+        client.end(() => relay.stop());
+    },
+};
