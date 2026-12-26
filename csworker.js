@@ -1331,7 +1331,13 @@ module.exports = {
                 }
                 actions = [_fs.readFile('./users/' + reqData['m'], 'utf8'),
                     function (_mData) {
-                        mData = eval('(' + _mData + ')');
+                        try {
+                            mData = JSON.parse(_mData);
+                        } catch (e) {
+                            mData = undefined;
+                        }
+                        if (!mData?.asm?.nodes || !mData?.csm?.nodes)
+                            return __errorContinuable('not a valid model file: ' + reqData['m']);
                         return __successContinuable(mData);
                     }];
                 actions.push(
@@ -1354,7 +1360,7 @@ module.exports = {
                     },
                     function (err) {
                         let MISSING_MM_ERROR = 'metamodel not loaded :: ';
-                        let matches = err.match('^500:' + MISSING_MM_ERROR + '(.*?)(\\.pattern){0,1}$');
+                        let matches = String(err).match('^500:' + MISSING_MM_ERROR + '(.*?)(\\.pattern){0,1}$');
                         if (matches) {
                             let asmm = matches[1];
                             let pmm = (matches[2] != undefined);

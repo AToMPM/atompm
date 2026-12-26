@@ -1,3 +1,4 @@
+const fs = require('fs');
 let user_utils = require('./user_utils');
 let model_utils = require('./model_utils');
 let file_dialog_utils = require('./file_dialog_utils');
@@ -16,6 +17,20 @@ module.exports = {
     'Load model': function (client) {
 
         let filename = 'Formalisms/ClassicDEVS/ClassicDEVS.model';
+        model_utils.load_multiple_models(client, [filename]);
+    },
+
+    // must not crash the server
+    'Load corrupted model': function (client) {
+        const filename = '/Formalisms/ClassicDEVS/ClassicDEVS.model';
+        const text = fs.readFileSync('./users/testuser' + filename, 'utf8');
+        fs.writeFileSync('./users/testuser/corrupted.model', text.slice(0, text.length / 2));
+
+        client.execute(name => _loadModel(name), ['/corrupted.model'])
+            .waitForElementVisible('#dialog_btn', 5000, 'Error dialog opens')
+            .assert.textContains('#div_dialog_0', 'not a valid model file')
+            .click('#dialog_btn')
+            .waitForElementNotPresent('#dialog_btn', 2000, 'Error dialog closes');
         model_utils.load_multiple_models(client, [filename]);
     },
 
