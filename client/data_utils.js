@@ -318,7 +318,7 @@ DataUtils = function(){
             function (statusCode, resp) {
                 if (utils.isHttpSuccessCode(statusCode)) {
                     ondone(true);
-                    WindowManagement.setWindowTitle();
+                    WindowManagement.setWindowTitle(Boolean(insert));
                     return;
                 }
 

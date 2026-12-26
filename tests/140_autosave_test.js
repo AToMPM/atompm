@@ -78,7 +78,13 @@ function set_autosave_mode(mode) {
     fs.writeFileSync(user_folder + 'prefs', JSON.stringify(prefs, null, '\t'));
 }
 
-// Make a change, so that the model is unsaved.
+// Make a change, so that autosave has something to save.
+function insert_model(client) {
+    client.execute(name => _insertModel(name), [model])
+        .assert.titleContains('+ traffic');
+}
+
+// Make a change to an unnamed model.
 function draw_class(client) {
     const formalism = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
     const class_icon = '[id="' + formalism + '/ClassIcon"]';
@@ -119,7 +125,17 @@ module.exports = {
 
     'Lost connection keeps the backup': function (client) {
         let nodes, dialogs;
+
+        // someone who opens a model after a crash still needs its backup
+        client.perform(() => fs.writeFileSync(backup_file, 'newer backup'));
         model_utils.load_multiple_models(client, [model]);
+        client.pause(2500 * AUTOSAVE_SECONDS)
+            .perform(() => {
+                client.assert.strictEqual(fs.readFileSync(backup_file, 'utf8'), 'newer backup',
+                    "Opening a model leaves its backup alone");
+            });
+
+        insert_model(client);
         client.waitUntil(() => {
             nodes = count_nodes(backup_file);
             return nodes > 0;
@@ -168,6 +184,7 @@ module.exports = {
         set_autosave_mode('overwrite');
         await user_utils.open_atompm(client);
         model_utils.load_multiple_models(client, [model]);
+        insert_model(client);
 
         client.execute(name => _loadModel(name), [broken_model])
             .waitForElementVisible('#dialog_btn', 5000, "Load fails with an error")

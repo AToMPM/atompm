@@ -113,6 +113,7 @@ function __handleState(state,csn)
 			delete m.nodes[id];
 		}	
 		chlog.push( {'op':'RESETM', 
+						 'load':true,
 						 'new_model':utils.jsons(m)} );
 		return chlog;	
 	}

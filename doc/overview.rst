@@ -293,7 +293,8 @@ Several parameters can be tweaked for a more personalized user experience. Their
 | Preference Key                        | Meaning                                                                     | Type                        | Default |
 +=======================================+=============================================================================+=============================+=========+
 | *autosave-delay*                      | The number of seconds between current model backups,                        | integer                     | 30      |
-|                                       | or -1 to disable time-intervalled backups.                                  |                             |         |
+|                                       | or -1 to disable time-intervalled backups. Nothing is saved while there are |                             |         |
+|                                       | no unsaved changes.                                                         |                             |         |
 +---------------------------------------+-----------------------------------------------------------------------------+-----------------------------+---------+
 | *autosave-mode*                       | When set to \textit{overwrite}, automatic saving overwrites the             | ENUM(overwrite, backup)     | backup  |
 |                                       | current model on disk (i.e., has the same effect as if you'd clicked        |                             |         |

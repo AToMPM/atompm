@@ -76,7 +76,7 @@ AtomPMClient = function(){
 
 
 /**
- * Automatically saves the current model.
+ * Automatically saves the current model, if it has unsaved changes.
  * 
  * If mode == backup, save the current model into a backup file
  * If mode == overwrite, overwrite the current file model. An unnamed model
@@ -84,7 +84,7 @@ AtomPMClient = function(){
  */
 function __autosave(mode)
 {
-	if( __disconnected || __loading )
+	if( __disconnected || __loading || __isSaved() )
 		return;
 
 	if( mode == 'backup' )
