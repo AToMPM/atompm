@@ -17,7 +17,8 @@ const _utils = require('./utils');
 const _mmmk = require("./mmmk");
 const _libcompile = require("./libcompile");
 const _libeventhandler = require("./libeventhandler")
-const _fs = _do.convert(require('fs'), ['readFile', 'writeFile', 'readdir']);
+const _fs = _do.convert(require('fs'), ['readFile', 'readdir']);
+const _fspp = _do.convert(require('./___fs++'), ['replaceFile']);
 
 
 module.exports = {
@@ -416,7 +417,7 @@ module.exports = {
 			}
 
 			let uri2 = uri.substring('/GET'.length);
-			let actions = [_fs.writeFile('./users' + uri2, res)];
+			let actions = [_fspp.replaceFile('./users' + uri2, res)];
 			_do.chain(actions)(
 				function () {
 					__postMessage(

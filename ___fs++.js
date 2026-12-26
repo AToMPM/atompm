@@ -10,7 +10,8 @@
 
 var _cp = require('child_process'),
 	_os = require('os'),
-	_fs = require('fs');
+	_fs = require('fs'),
+	_crypto = require('crypto');
 
 
 /* NOTE:: because microsoft has apparently diversified into hiring comedians,
@@ -110,6 +111,24 @@ exports.mkdirs =
 		dir = dir.split(';')[0];
 
 		_fs.mkdir(dir, {recursive: true, mode: 0o744}, function(err) {callback(err);});
+	};
+
+
+
+/* replace a file's contents in one step, so that a crash or a full disk can't
+	leave it half written */
+exports.replaceFile =
+	function(path,data,callback)
+	{
+		const tmp = path + '.' + _crypto.randomUUID() + '.tmp';
+		const fail = err => _fs.rm(tmp, {force: true}, () => callback(err));
+
+		_fs.writeFile(tmp, data, {flush: true}, err => {
+			if( err )
+				fail(err);
+			else
+				_fs.rename(tmp, path, err => err ? fail(err) : callback());
+		});
 	};
 
 

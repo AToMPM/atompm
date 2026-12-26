@@ -201,8 +201,8 @@ const _path = require('path');
 const _siocl = require('socket.io-client');
 
 const _do = require("./___do");
-const _fs = _do.convert(require('fs'), ['readFile', 'writeFile', 'readdir']);
-const _fspp = _do.convert(require('./___fs++'), ['mkdirs']);
+const _fs = _do.convert(require('fs'), ['readFile', 'readdir']);
+const _fspp = _do.convert(require('./___fs++'), ['mkdirs', 'replaceFile']);
 
 const _mmmk = require("./mmmk");
 const _mt = require('./libmt');
@@ -1847,7 +1847,7 @@ module.exports = {
                                 let res = _mt.ramify(_utils.jsonp(asmm), csmms);
                                 asmm = res['asmm'];
                                 csmms = res['csmms'];
-                                return _fs.writeFile(
+                                return _fspp.replaceFile(
                                     RAMasmmPath,
                                     _utils.jsons(asmm, null, '\t'));
                             });
@@ -1858,7 +1858,7 @@ module.exports = {
                                         let RAMf = parentDir +
                                             f.match(/(.*)\.metamodel/)[1] +
                                             '.pattern.metamodel';
-                                        return _fs.writeFile(
+                                        return _fspp.replaceFile(
                                             RAMf,
                                             _utils.jsons(csmms[f], null, '\t'));
                                     });
@@ -1960,7 +1960,7 @@ module.exports = {
                             let writeActions =
                                 [_fspp.mkdirs(dir),
                                     function () {
-                                        return _fs.writeFile(
+                                        return _fspp.replaceFile(
                                             path,
                                             _utils.jsons(mData, null, '\t'));
                                     }];
