@@ -37,6 +37,12 @@ let socketIds2Ids = {};
  	... several sockets may be registered to the same worker */
 let workerIds2socketIds = {};
 
+/* a map of worker ids to the indexes of the responses they still have to give */
+let workerIds2pending = {};
+
+/* how long a worker without sockets may take to finish its requests, in ms */
+const FINISH_TIMEOUT = 10000;
+
 /* a map of worker ids to the type of worker
  * used for logging
  */
@@ -85,7 +91,8 @@ function init_session_manager(httpserver){
         function(socket)
         {
             /* unregister this socket from the specified worker ... when a worker
-                  has no more registered sockets, terminate it */
+                  has no more registered sockets, terminate it once it has
+                  finished its requests, as one may be a save */
             function unregister(wid)
             {
                 logger.http("socketio _ 'unregister'" ,{'at':"session_mngr"});
@@ -97,9 +104,9 @@ function init_session_manager(httpserver){
                     workerIds2socketIds[wid].splice(i,1);
                     if( workerIds2socketIds[wid].length === 0 )
                     {
-                        workers[wid].kill();
-                        workers[wid] = undefined;
                         delete workerIds2socketIds[wid];
+                        __stopIfUnused(wid);
+                        setTimeout(() => __stopIfUnused(wid, true), FINISH_TIMEOUT).unref();
 
                         // TODO: Delete worker from clientIDs2csids
                     }
@@ -277,6 +284,32 @@ function __registerListener(wid, socketID, id){
     }
 }
 
+/* terminate a worker that has no sockets and no unfinished requests (or, if
+	forced, only no sockets) */
+function __stopIfUnused(wid, force){
+    if (workers[wid] === undefined || workerIds2socketIds[wid] !== undefined)
+        return;
+    if (workerIds2pending[wid].size > 0 && !force)
+        return;
+
+    workers[wid].kill();
+    workers[wid] = undefined;
+    delete workerIds2pending[wid];
+}
+
+/* pass a request on to a worker, which answers it through resp */
+function __sendRequest(wid, resp, msg){
+    // it may have been stopped while the request was coming in
+    if (workers[wid] === undefined) {
+        _utils.respond(resp, 400, 'unknown worker id :: ' + wid);
+        return;
+    }
+
+    const respIndex = responses.push(resp) - 1;
+    workerIds2pending[wid].add(respIndex);
+    workers[wid].send({...msg, 'respIndex': respIndex});
+}
+
 function __createNewWorker(workerType){
     /* setup and store new worker */
     let worker = _cp.fork(_path.join(__dirname, '__worker.js'));
@@ -284,6 +317,7 @@ function __createNewWorker(workerType){
     let wid = workers.push(worker)-1;
 
     workerIds2socketIds[wid] = [];
+    workerIds2pending[wid] = new Set();
     workerIds2workerType[wid] = workerType;
 
     worker.on('message',
@@ -299,6 +333,7 @@ function __createNewWorker(workerType){
 
             /* respond to a request */
             if( msg['respIndex'] !== undefined )
+            {
                 _utils.respond(
                     responses[msg['respIndex']],
                     msg['statusCode'],
@@ -311,6 +346,10 @@ function __createNewWorker(workerType){
                             'data':msg['data'],
                             'sequence#':msg['sequence#']}),
                     {'Content-Type': 'application/json'});
+
+                workerIds2pending[wid]?.delete(msg['respIndex']);
+                __stopIfUnused(wid);
+            }
         });
 
     let msg = {'workerType':workerType, 'workerId':wid};
@@ -430,7 +469,7 @@ function handle_http_message(url, req, resp){
         req.addListener("end",
             function () {
                 for (let wid of wids) {
-                    workers[wid].send(
+                    __sendRequest(wid, resp,
                         {
                             'method': req.method,
                             'uri': url.pathname,
@@ -438,19 +477,17 @@ function handle_http_message(url, req, resp){
                                 undefined :
                                 eval('(' + reqData + ')')),
                             'uriData': url['query'],
-                            'respIndex': responses.push(resp) - 1,
                             'cid': url['query']['cid'],
                         });
                 }
             });
     } else {
         for (let wid of wids) {
-            workers[wid].send(
+            __sendRequest(wid, resp,
                 {
                     'method': req.method,
                     'uri': url.pathname,
                     'uriData': url['query'],
-                    'respIndex': responses.push(resp) - 1,
                     'cid': url['query']['cid'],
                 });
         }
