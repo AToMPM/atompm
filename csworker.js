@@ -1922,73 +1922,50 @@ module.exports = {
     /* write a bundle containing this CS model and its associated AS model to
         disk
 
-        1. setup sync/async action chaining
-            a) ask asworker for current model (AS)
-        2. launch chain... on error, return error... on success, compare sequence#
-            of returned AS model with next expected sequence# from asworker
-                a) if AS model is too old, restart
-                  b) if AS model is too recent, wait 200 ms and restart
-                c) otherwise,
-                    i.   extract path info
-                    ii.  return error on invalid path
-                    iii. ask _mmmk for current model (CS)
-                    iv.  setup another sync/async action chaining
-                             a) write bundled AS and CS models to disk
-                    v.   launch chain... return success or error code */
+        1. ask asworker for current model (AS)
+        2. compare its sequence# with that of the last changelog we applied... if
+            they differ, only one of the models has the latest changes: wait
+            200 ms and restart, or return an error after 5 seconds
+        3. ask _mmmk for current model (CS)
+        4. write bundled AS and CS models to disk
+        5. return success or error code */
     'PUT *.model':
-        function (resp, uri, cid) {
-            let self = this;
-            let actions = [__wHttpReq('GET', self.__build_url('/current.model', this.__aswid, cid),)];
+        function (resp, uri, reqData, cid) {
+            const path = './users' + uri.substring('/GET'.length);
+            const dir = _path.dirname(path);
+            if (dir.includes('"'))
+                return __postBadReqErrorMsg(
+                    resp, 'illegal filename... these characters are not allowed in filenames :: "');
 
-            _do.chain(actions)(
-                function (asdata) {
-                    let sn = asdata['sequence#'];
-                    if (self.__nextASWSequenceNumber - 1 > sn)
-                        self['PUT *.model'](resp, uri);
-                    else if (self.__nextASWSequenceNumber - 1 < sn)
-                        setTimeout(self['PUT *.model'], 200, resp, uri);
-                    else {
-                        let res = _mmmk.read();
-                        if (res['$err'])
-                            __postInternalErrorMsg(resp, res['$err']);
-                        else {
-                            let path = './users' + uri.substring('/GET'.length);
-                            let dir = _path.dirname(path);
+            const deadline = Date.now() + 5000;
+            const onerror = err => __postInternalErrorMsg(resp, err);
 
-                            if (dir.match(/"/))
-                                throw 'illegal filename... these characters are not' +
-                                ' allowed in filenames :: "';
-
-                            let mData = {
-                                'csm': _utils.jsonp(res),
-                                'asm': _utils.jsonp(asdata['data'])
-                            };
-                            let writeActions =
-                                [_fspp.mkdirs(dir),
-                                    function () {
-                                        return _fspp.replaceFile(
-                                            path,
-                                            _utils.jsons(mData, null, '\t'));
-                                    }];
-                            _do.chain(writeActions)(
-                                function () {
-                                    __postMessage(
-                                        {
-                                            'statusCode': 200,
-                                            'respIndex': resp
-                                        });
-                                },
-                                function (writeErr) {
-                                    __postInternalErrorMsg(resp, writeErr);
-                                }
-                            );
-                        }
+            const save = () => {
+                __wHttpReq('GET', this.__build_url('/current.model', this.__aswid, cid))(asdata => {
+                    const applied = _utils.sn2int(this.__nextASWSequenceNumber) - 1;
+                    if (_utils.sn2int(asdata['sequence#']) != applied) {
+                        if (Date.now() > deadline)
+                            return onerror('the model is still changing, try again');
+                        return setTimeout(save, 200);
                     }
-                },
-                function (err) {
-                    __postInternalErrorMsg(resp, err);
-                }
-            );
+
+                    const res = _mmmk.read();
+                    if (res['$err'])
+                        return onerror(res['$err']);
+
+                    const mData = {
+                        'csm': _utils.jsonp(res),
+                        'asm': _utils.jsonp(asdata['data'])
+                    };
+                    _do.chain([
+                        _fspp.mkdirs(dir),
+                        () => _fspp.replaceFile(path, _utils.jsons(mData, null, '\t'))
+                    ])(
+                        () => __postMessage({'statusCode': 200, 'respIndex': resp}),
+                        onerror);
+                }, onerror);
+            };
+            save();
         },
 
 
