@@ -80,6 +80,7 @@ class PyTCoreAbstractionLayer :
         ''' hergin :: motif-integration start '''
         self.packet                        = None
         self.globalDeltas                  = []
+        self._applyError                   = None
         self.incUpdates                     = True
         self.sendDeltas                    = True
         ''' hergin :: motif-integration end '''
@@ -283,9 +284,7 @@ class PyTCoreAbstractionLayer :
                     continue
                 remaining = deadline - time.time()
                 if remaining <= 0 :
-                    # the feedback for this step won't arrive either
-                    self._mtContexts[-1].setLastStepFeedbackReceived()
-                    raise Exception(TC.CHLOG_TIMEOUT_MSG)
+                    self._failToApply(TC.CHLOG_TIMEOUT_MSG)
                 self._lock.wait(remaining)
 
 
@@ -961,13 +960,19 @@ class PyTCoreAbstractionLayer :
             req  = self.buildEditHttpReq(deltas)
             resp = self._aswCommTools['httpReq']('POST','/batchEdit',req)
             if not utils.isHttpSuccessCode(resp['statusCode']) :
-                self.stop()
-                self._aswPrintReq(TC.REMOTE_APPLICATION_FAILURE + resp['reason'])
-                return
+                self._failToApply(resp['reason'])
             self._waitForChangelog(resp['sequence#'])
         else:
             self.globalDeltas.extend(deltas)
         self.packet.deltas = []
+
+
+    '''
+        end the current rule, however deeply nested, because its effects could
+        not be applied... _step() then stops the transformation '''
+    def _failToApply(self,reason) :
+        self._applyError = TC.REMOTE_APPLICATION_FAILURE + reason
+        raise Exception(self._applyError)
 
 
     '''
@@ -1115,6 +1120,14 @@ class PyTCoreAbstractionLayer :
             else:
                 (res,ai) = runRule(nr)
             self._mtContexts[-1].setLastStepApplicationInfo(ai)
+
+            # don't follow the 'fail' link: our model may not match the server's
+            if self._applyError is not None :
+                self._aswPrintReq(self._applyError)
+                self._applyError = None
+                self._mtContexts[-1].setLastStepFeedbackReceived()
+                self.stop()
+                return
 
             if self.packet.skipped_matches > 0:
                 self._aswPrintReq(TC.SKIPPED_MATCHES_MSG + str(self.packet.skipped_matches) +

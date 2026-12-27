@@ -121,6 +121,8 @@ Give each step both a *success* and a *fail* link. If the link that has to be fo
 
 Steps that repeat (FRule, SRule, BSRule, and the loop rules) have a *maxIterations* attribute, which limits the number of repetitions. It is 1000 by default. If a repetition ends in an error, the step fails, even if earlier repetitions succeeded. Their changes are kept.
 
+If a change made by a rule is rejected, for example by a constraint of the formalism, the whole transformation stops with an error. The *fail* link is not followed, and earlier changes are kept.
+
 .. _mt-pivots:
 
 Pivots
