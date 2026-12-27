@@ -317,7 +317,7 @@ DataUtils = function(){
             },
             function (statusCode, resp) {
                 if (utils.isHttpSuccessCode(statusCode)) {
-                    WindowManagement.setWindowTitle(Boolean(insert));
+                    ModelFile.setSaved(! insert);
                     ondone(true);
                     return;
                 }

@@ -20,7 +20,7 @@
 
 	WINDOW TITLE... window titles are set to pretty-print '__saveas'... if any
 	changelogs have been received since we loaded/saved the model, the title is 
-	changed to explicit this
+	changed to explicit this (see ModelFile.setSaved())
 
 	the BACKDOOR API section contains methods that are accessible from the 
 	backend (or from anyone who has access to the backend, e.g., a synthesized
@@ -234,7 +234,7 @@ function _loadModel(fname)
 			if( loaded )
 			{
 				__saveas = saveas;
-				WindowManagement.setWindowTitle(! saveas);
+				ModelFile.setSaved(Boolean(saveas));
 			}
 			else
 				ModelFile.cancelLoad();
@@ -317,7 +317,7 @@ function _saveModel(fname,backup)
 		if( ! backup )
 		{
 			__saveas = old_saveas;
-			WindowManagement.setWindowTitle(true);
+			ModelFile.setSaved(false);
 		}
 		WindowManagement.openDialog(_ERROR, 'not saved: ' + resp);
 	});
@@ -327,7 +327,7 @@ function _saveModel(fname,backup)
 	if( ! backup )
 	{
 		__saveas = fname;
-		WindowManagement.setWindowTitle();
+		ModelFile.setSaved(true);
 	}
 }
 
@@ -973,7 +973,7 @@ function __getIcon(_)
 /* return true if the current model contains no unsaved changes */
 function __isSaved()
 {
-	return ! document.title.match(__TITLE+' - \\+');
+	return ModelFile.isSaved();
 }
 
 

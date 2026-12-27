@@ -3,7 +3,8 @@
 *  See COPYING.lesser and README.md in the root of this project for full details
 */
 
-/* Knows which file the model on the canvas belongs to, and backs it up.
+/* Knows which file the model on the canvas belongs to and whether it has
+	unsaved changes, and backs it up.
 
 	The current file is in the global __saveas, which is undefined for an unnamed
 	model. Loading and saving themselves are in _loadModel() and _saveModel() */
@@ -20,6 +21,26 @@ ModelFile = function(){
 
 	// the load this window asked for last, until its RESETM step arrives
 	let last_load;
+
+	let saved = true;
+
+	/**
+	 * Returns whether the current model has no unsaved changes
+	 */
+	this.isSaved = function()
+	{
+		return saved;
+	};
+
+	/**
+	 * Sets whether the current model has no unsaved changes, and shows it and the
+	 * current file in the window title
+	 */
+	this.setSaved = function(is_saved)
+	{
+		saved = is_saved;
+		WindowManagement.setWindowTitle();
+	};
 
 	/**
 	 * Returns the backup file for a model
@@ -69,18 +90,20 @@ ModelFile = function(){
 	};
 
 	/**
-	 * Keeps __saveas matched to the model on the canvas when a RESETM step
-	 * replaces it: undoing or redoing a load brings back that model's file. If
-	 * the file isn't known, the model becomes unnamed.
+	 * Keeps __saveas and the saved state matched to the model on the canvas when
+	 * a RESETM step replaces it: undoing or redoing a load brings back that
+	 * model's file. If the file isn't known, the model becomes unnamed.
 	 *
 	 * @param step the RESETM step
-	 * @return whether the model now has unsaved changes
 	 */
 	this.handleReset = function(step)
 	{
 		// the state sent when joining a session has no names
 		if( step['new_name'] == undefined )
-			return ! step['load'];
+		{
+			ModelFile.setSaved(Boolean(step['load']));
+			return;
+		}
 
 		/* the answer to our own load can arrive before or after this step, so
 			__saveas may already be the new file */
@@ -94,7 +117,8 @@ ModelFile = function(){
 		if( typeof step['insert'] == 'number' )
 		{
 			files[step['new_name']] = old_file;
-			return true;
+			ModelFile.setSaved(false);
+			return;
 		}
 
 		if( own_load )
@@ -104,7 +128,7 @@ ModelFile = function(){
 		}
 		__saveas = files[step['new_name']]?.['saveas'];
 		// our own load is only unnamed when it opened the backup of an unnamed model
-		return ! step['load'] || Boolean(own_load && ! __saveas);
+		ModelFile.setSaved(Boolean(step['load'] && ! (own_load && ! __saveas)));
 	};
 
 	/**
@@ -116,7 +140,7 @@ ModelFile = function(){
 	 */
 	function autosave(mode)
 	{
-		if( __disconnected || __loading || __isSaved() )
+		if( __disconnected || __loading || saved )
 			return;
 
 		if( mode == 'backup' || (mode == 'overwrite' && ! __saveas) )

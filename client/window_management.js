@@ -856,11 +856,12 @@ WindowManagement = function(){
 	};
 	
 	/**
-	 * Sets whether to update the window title or not
-	 * @param changed whether or not the title has changed
+	 * Shows the current file in the window title, with a '+' if the model has
+	 * unsaved changes
 	 */
-	this.setWindowTitle = function(changed)
+	this.setWindowTitle = function()
 	{
+		const changed = ! ModelFile.isSaved();
 		if( __saveas == undefined )
 			document.title = 
 				__TITLE +' - '+
