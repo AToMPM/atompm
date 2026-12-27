@@ -77,7 +77,7 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 
 	// BUG: changes to element values are not being sent as changelog steps
 	// so for now, mark any change as making the model unsaved
-	WindowManagement.setWindowTitle(true);
+	ModelFile.setSaved(false);
 
 	changelog.forEach(
 		function(step)
@@ -99,7 +99,7 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 			// the back-door API 'CLIENT_BDAPI')
 			let clean_ops = ['RESETM', 'SYSOUT'];
 			if (!clean_ops.includes(step['op'])){
-				WindowManagement.setWindowTitle(true);
+				ModelFile.setSaved(false);
 			}
 				
 			if( step['op'] == 'MKEDGE' )
@@ -394,7 +394,7 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 							__createEdge( segments[edgeId], linkStyle, edgeId, id);
 					}
 				}
-				WindowManagement.setWindowTitle(false);
+				ModelFile.handleReset(step);
 			}
 
 			else if( step['op'] == 'SYSOUT' )
@@ -407,7 +407,7 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 				{
 					var op = utils.jsonp(step['text'].match(/^CLIENT_BDAPI :: (.*)/)[1]);
 					this[op['func']](op['args']);
-					WindowManagement.setWindowTitle(true);
+					ModelFile.setSaved(false);
 				}
 				else
 					console.log('MESSAGE :: '+step['text']);

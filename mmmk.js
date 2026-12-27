@@ -823,7 +823,7 @@ module.exports = {
                           avoid clashes with existing ids + updates this.next_id... the
                           logged value of 'insert' ends up being the offset we applied
                         to the provided model's ids
-                        > log new_name,new_model,old_name,old_model,insert
+                        > log new_name,new_model,old_name,old_model,insert,load
         __rmedge__	remove an edge from this.model.edges
                         > log id1,id2,i
         __rmnode__	remove a node from this.model.nodes
@@ -934,6 +934,8 @@ module.exports = {
         },
     '__resetm__':
         function (new_name, new_model, insert, log) {
+            // whether this loads a file, and doesn't insert, undo or redo
+            const load = log == undefined && (insert === undefined || insert === false);
             let old_model = this.read();
             let old_name = this.name;
 
@@ -973,7 +975,8 @@ module.exports = {
                     'new_model': new_model,
                     'old_name': old_name,
                     'old_model': old_model,
-                    'insert': insert
+                    'insert': insert,
+                    'load': load
                 },
                 log);
         },

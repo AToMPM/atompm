@@ -66,7 +66,7 @@ Note that several button toolbar models which make exhaustive use of these funct
 
 
 *function _loadModel(fname)*
-    Load a model, specified by its full path (relative to the current user's trunk), overwriting the current model, if any.
+    Load a model, specified by its full path (relative to the current user's trunk), overwriting the current model, if any. If this fails, the current model and its filename stay as they are. Nothing can be saved while a model is loading.
 
 
 *function _loadToolbar(fname)*
@@ -167,7 +167,7 @@ for lists of choices.
 
 
 *function _saveModel([fname,backup])*
-  Persist a model, specified by its full path (relative to the current user's trunk), to the user's personal cloud space. If the *backup* flag is set, the provided filename will not be set as the current filename, and the window title will not be altered to indicate that changes have been saved.
+  Persist a model, specified by its full path (relative to the current user's trunk), to the user's personal cloud space. If the *backup* flag is set, the provided filename will not be set as the current filename, and the window title will not be altered to indicate that changes have been saved. Once the connection to the server is lost, nothing is saved and an error is shown.
 
 
 *function _setInvisibleMetamodels(mms)*
@@ -189,7 +189,7 @@ for lists of choices.
   TBC.
 
 *function _undo()*
-  Undo the last performed action.
+  Undo the last performed action. Undoing or redoing the loading of a model also restores the file name it is saved to.
 
 
 *function _unloadToolbar(tb)*

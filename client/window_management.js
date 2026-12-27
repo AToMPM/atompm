@@ -533,6 +533,36 @@ WindowManagement = function(){
 		else if( type == __FATAL_ERROR )
 			error(args,true);
 	
+		else if( type == __SESSION_LOST )
+		{
+			error(args,true);
+			__dialog_stack[__dialog_stack.length-1].data('permanent', true);
+		}
+	
+		else if( type == __NEWER_BACKUP )
+			/* args: date
+				callback: called with whether to open the backup */
+		{
+			const button = (id,label,open) =>
+				$('<button>').attr('id',id).html(label).click(() => {
+					__dialog_stack[__dialog_stack.length-1].data('permanent', false);
+					BehaviorManager.handleUserEvent(__EVENT_OKAYED_DIALOG);
+					callback(open);
+				});
+			GUIUtils.setupAndShowDialog(
+				[GUIUtils.getTextSpan(
+					'There is a newer backup of this model, from '+args['date']+'.\n'+
+					'Open the backup?'),
+				 $('<div>').append(
+					button('open_backup','open the backup',true),
+					button('keep_version','keep this version',false))],
+				undefined,
+				__NO_BUTTONS,
+				'newer backup');
+			// enter and escape don't answer, as one answer removes the backup
+			__dialog_stack[__dialog_stack.length-1].data('permanent', true);
+		}
+
 		else if( type == _FILE_BROWSER )
 			/* args: extensions,manualInput,title,startDir */
 		{
@@ -768,10 +798,11 @@ WindowManagement = function(){
                      }
                  }
                  if( fname ){
-						c.__saveas = fname;
 						if( option.length > 2 ){
 							c._loadModel(fname);
 						}
+						else
+							c.__saveas = fname;
 				}	
 			  };
 		onspawn();
@@ -849,11 +880,12 @@ WindowManagement = function(){
 	};
 	
 	/**
-	 * Sets whether to update the window title or not
-	 * @param changed whether or not the title has changed
+	 * Shows the current file in the window title, with a '+' if the model has
+	 * unsaved changes
 	 */
-	this.setWindowTitle = function(changed)
+	this.setWindowTitle = function()
 	{
+		const changed = ! ModelFile.isSaved();
 		if( __saveas == undefined )
 			document.title = 
 				__TITLE +' - '+
@@ -892,6 +924,14 @@ WindowManagement = function(){
 		let ok = $('#div_dialog_' + (__dialog_stack.length-1) + ' > #dialog_btn');
 		ok.click();
 		return ok.length > 0;
+	};
+	
+	/**
+	 * Returns whether the top dialog must stay open until the page is reloaded
+	 */
+	this.isDialogPermanent = function()
+	{
+		return __dialog_stack[__dialog_stack.length-1].data('permanent') === true;
 	};
 	
 	/**

@@ -80,6 +80,7 @@ class PyTCoreAbstractionLayer :
         ''' hergin :: motif-integration start '''
         self.packet                        = None
         self.globalDeltas                  = []
+        self._applyError                   = None
         self.incUpdates                     = True
         self.sendDeltas                    = True
         ''' hergin :: motif-integration end '''
@@ -264,6 +265,27 @@ class PyTCoreAbstractionLayer :
                 self._lock.release()
                 self._handleChangelogs()
 
+
+
+    '''
+        handle changelogs until the one with the given sequence# is handled...
+        they arrive over the websocket, so possibly after the answer to the
+        request that caused them '''
+    def _waitForChangelog(self,sn) :
+        deadline = time.time() + TC.CHLOG_TIMEOUT
+        while True :
+            self._handleChangelogs()
+            with self._lock :
+                if utils.sn2int(self._aswNextSequenceNumber) > utils.sn2int(sn) :
+                    return
+                # one may have arrived since _handleChangelogs()
+                if any(c['sequence#'] == self._aswNextSequenceNumber
+                        for c in self._changelogs) :
+                    continue
+                remaining = deadline - time.time()
+                if remaining <= 0 :
+                    self._failToApply(TC.CHLOG_TIMEOUT_MSG)
+                self._lock.wait(remaining)
 
 
     '''
@@ -674,6 +696,7 @@ class PyTCoreAbstractionLayer :
     def onchangelog(self,c) :
         self._lock.acquire()
         self._changelogs.append(c)
+        self._lock.notify_all()
         self._lock.release()
 
 
@@ -927,6 +950,8 @@ class PyTCoreAbstractionLayer :
         sendAndApplyDelta()
         If debug mode:
             Sends and applies the inputted deltas to the model and UI instance.
+            buildEditHttpReq() undoes the deltas in our model, so the next match
+            has to wait until they are back.
         else:
             Collect deltas in a globalDeltas variable to handle later
     '''
@@ -935,13 +960,19 @@ class PyTCoreAbstractionLayer :
             req  = self.buildEditHttpReq(deltas)
             resp = self._aswCommTools['httpReq']('POST','/batchEdit',req)
             if not utils.isHttpSuccessCode(resp['statusCode']) :
-                self.stop()
-                self._aswPrintReq(TC.REMOTE_APPLICATION_FAILURE + resp['reason'])
-                return
-            self._handleChangelogs()
+                self._failToApply(resp['reason'])
+            self._waitForChangelog(resp['sequence#'])
         else:
             self.globalDeltas.extend(deltas)
         self.packet.deltas = []
+
+
+    '''
+        end the current rule, however deeply nested, because its effects could
+        not be applied... _step() then stops the transformation '''
+    def _failToApply(self,reason) :
+        self._applyError = TC.REMOTE_APPLICATION_FAILURE + reason
+        raise Exception(self._applyError)
 
 
     '''
@@ -1089,6 +1120,14 @@ class PyTCoreAbstractionLayer :
             else:
                 (res,ai) = runRule(nr)
             self._mtContexts[-1].setLastStepApplicationInfo(ai)
+
+            # don't follow the 'fail' link: our model may not match the server's
+            if self._applyError is not None :
+                self._aswPrintReq(self._applyError)
+                self._applyError = None
+                self._mtContexts[-1].setLastStepFeedbackReceived()
+                self.stop()
+                return
 
             if self.packet.skipped_matches > 0:
                 self._aswPrintReq(TC.SKIPPED_MATCHES_MSG + str(self.packet.skipped_matches) +

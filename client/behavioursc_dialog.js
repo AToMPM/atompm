@@ -60,7 +60,9 @@ __dialogBehaviourStatechart = {
 					 name == __EVENT_KEYUP_ENTER ||
 					 name == __EVENT_OKAYED_DIALOG )
                     // let's not look at this ever again
-                    if (__dialog_stack.length == 1)
+                    if (WindowManagement.isDialogPermanent())
+                        ; // only a reload helps now
+                    else if (__dialog_stack.length == 1)
                         this.__T(this.__STATE_CLOSED,event);
                     else
                         WindowManagement.closeDialog();

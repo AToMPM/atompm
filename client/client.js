@@ -20,7 +20,7 @@
 
 	WINDOW TITLE... window titles are set to pretty-print '__saveas'... if any
 	changelogs have been received since we loaded/saved the model, the title is 
-	changed to explicit this
+	changed to explicit this (see ModelFile.setSaved())
 
 	the BACKDOOR API section contains methods that are accessible from the 
 	backend (or from anyone who has access to the backend, e.g., a synthesized
@@ -47,6 +47,8 @@ var __user = undefined,
 	__clientID,
 	__wid,
 	__aswid,
+	__disconnected = false,
+	__loading = false,
 	__prefs,
 	__typeToCreate,
 	__loadedToolbars = {},
@@ -71,44 +73,6 @@ AtomPMClient = function(){
 	
 	return this;
 }();
-
-
-/**
- * Automatically saves the current model.
- * 
- * If mode == backup, save the current model into a backup file
- * If mode == overwrite, overwrite the current file model
- */
-function __autosave(mode)
-{
-	if( mode == 'backup' )
-	{
-		if( __saveas )
-		{
-			var matches = __saveas.match(/(.*\/)(.*)/);
-			_saveModel(matches[1]+'.autosave.'+matches[2],true,true);
-		}
-		else
-			_saveModel(undefined,true,true);
-	}
-	else if( mode == 'overwrite' )
-		_saveModel(undefined,false,true);
-}
-
-
-/**
- * Launches the autosave daemon, which automatically tries to
- * save the model based on the interval stored in the preferences
- * array
- */
-function __launchAutosave()
-{
-	if( __prefs['autosave-delay']['value'] > 0 )
-		window.setInterval(
-				__autosave, 
-				__prefs['autosave-delay']['value'] * 1000,
-				__prefs['autosave-mode']['value']);
-}
 
 
 
@@ -248,7 +212,8 @@ function _insertModel(fname)
 /**
  * Loads a model from the selected file name. This automatically
  * strips out the .autosave portion of the filename, if it is
- * present
+ * present. A backup opens as unsaved, and the backup of an unnamed model also
+ * as unnamed. If the model has a newer backup, the user is asked which to open
  * 
  * @param fname the name of the file to load
  */
@@ -260,11 +225,20 @@ function _loadModel(fname)
 			'invalid extension... loadable models are "*.model" files');
 	else
 	{
-		if( (matches = fname.match(/(.*)\.autosave\.(.+\.model)/)) )
-			__saveas = matches[1]+matches[2];
-		else
-			__saveas = fname;
-		DataUtils.loadm(fname);
+		__loading = true;
+		const load = ModelFile.startLoad(fname);
+		DataUtils.loadm(fname, false, (loaded, newer_backup) => {
+			__loading = false;
+			// after a failed load, the canvas still shows the old model
+			if( loaded )
+			{
+				ModelFile.finishLoad(load);
+				if( newer_backup )
+					ModelFile.offerBackup(newer_backup);
+			}
+			else
+				ModelFile.cancelLoad();
+		});
 		if (__msg != '' && __msg != null)
 			WindowManagement.openDialog(_CUSTOM,{'widgets':[{'id':'1','type':'text','label':'text message','default':''}],"title":__msg});
 	}
@@ -287,19 +261,33 @@ function _loadToolbar(fname)
 /* save model
 
 	1. if no filename is specified,
-		a) if autosave is specified,
-			- if __saveas is specified, use it
-			- otherwise, use __DEFAULT_SAVEAS
+		a) if __saveas is specified, use it
 		b) else, ask the user to choose a file to save to (first time user saves a model)
 	2. otherwise, if an incorrect filename is specified, show error and return
 	3. save model 
 	4. if this isn't an automated backup (i.e., the backup flag is unset), 
 		remember filename in __saveas and adjust window title to reflect fact that
 		all changes are saved */
-function _saveModel(fname,backup,autosave)
+function _saveModel(fname,backup)
 {
+	/* the session is gone, and after a server restart our worker id may belong
+		to someone else's session */
+	if( __disconnected )
+	{
+		WindowManagement.openDialog(_ERROR, 'not saved: lost connection to back-end');
+		return;
+	}
+
+	/* the server may already have the new model, while __saveas is still the
+		old file */
+	if( __loading )
+	{
+		WindowManagement.openDialog(_ERROR, 'not saved: a model is still loading');
+		return;
+	}
+
 	if( fname == undefined ) {
-		if (!autosave && (__saveas == undefined || __saveas == null)) {
+		if (!__saveas) {
 			var options = {'extensions':['\\.model'],
 						   'multipleChoice':false,
 						   'manualInput':true,
@@ -313,7 +301,7 @@ function _saveModel(fname,backup,autosave)
 			WindowManagement.openDialog(_FILE_BROWSER,options,callback);
 			return;
 		} else {
-			fname = (__saveas || __DEFAULT_SAVEAS);
+			fname = __saveas;
 		}
 	} else if( ! __isModel(fname) )	{
 		WindowManagement.openDialog(
@@ -322,11 +310,29 @@ function _saveModel(fname,backup,autosave)
 		return;
 	}
 
-	DataUtils.savem(fname);
+	const old_saveas = __saveas;
+	const unnamed_backup = ModelFile.getUnnamedBackup();
+	DataUtils.savem(fname, (statusCode, resp) => {
+		if( utils.isHttpSuccessCode(statusCode) )
+		{
+			if( ! backup )
+				ModelFile.finishSave(unnamed_backup, fname);
+			return;
+		}
+		if( ! backup )
+		{
+			__saveas = old_saveas;
+			ModelFile.setSaved(false);
+		}
+		WindowManagement.openDialog(_ERROR, 'not saved: ' + resp);
+	});
+
+	/* not only once the server has answered, as workflows call __isSaved()
+		right after this function */
 	if( ! backup )
 	{
 		__saveas = fname;
-		WindowManagement.setWindowTitle();
+		ModelFile.setSaved(true);
 	}
 }
 
@@ -972,7 +978,7 @@ function __getIcon(_)
 /* return true if the current model contains no unsaved changes */
 function __isSaved()
 {
-	return ! document.title.match(__TITLE+' - \\+');
+	return ModelFile.isSaved();
 }
 
 

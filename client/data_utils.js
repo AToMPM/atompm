@@ -305,8 +305,10 @@ DataUtils = function(){
 				ii. otherwise, return to step 1. */
 	/**
 	 * Request that the specified model be loaded
+	 * @param ondone called with whether the model was loaded and, if its backup
+	 * is newer, the date of the backup in ms
 	 */
-    this.loadm = function (fname, insert) {
+    this.loadm = function (fname, insert, ondone = () => {}) {
         HttpUtils.httpReq(
             'PUT',
             HttpUtils.url('/current.model', __NO_USERNAME),
@@ -316,12 +318,14 @@ DataUtils = function(){
             },
             function (statusCode, resp) {
                 if (utils.isHttpSuccessCode(statusCode)) {
-                    WindowManagement.setWindowTitle();
+                    ModelFile.setSaved(! insert);
+                    ondone(true, utils.jsonp(resp)['data']['newerBackup']);
                     return;
                 }
 
-                if ((matches = resp.match(/metamodel not loaded :: (.*)/))) {
-                    var missing = matches[1] + '.metamodel';
+                const matches = resp.match(/metamodel not loaded :: (.*)/);
+                if (matches) {
+                    const missing = matches[1] + '.metamodel';
                     console.warn('auto-loading missing metamodel :: ' + missing);
                     DataUtils.loadmm(missing,
                         function (_statusCode, _resp) {
@@ -331,13 +335,15 @@ DataUtils = function(){
                                     _resp = utils.jsonp(_resp);
                                     _resp = "Error! File not found: " + _resp['path'];
                                 }
+                                ondone(false);
                                 WindowManagement.openDialog(_ERROR, _resp);
                             }
                             else {
-                                DataUtils.loadm(fname, insert);
+                                DataUtils.loadm(fname, insert, ondone);
                             }
                         });
                 } else {
+                    ondone(false);
                     if (resp.includes("cannot read")) {
                         let err_msg = "Error! File cannot be read: " + fname;
                         WindowManagement.openDialog(_ERROR, err_msg);
@@ -383,10 +389,12 @@ DataUtils = function(){
 	/**
 	 * Saves the current model to the specified file
 	 */
-	this.savem = function(fname){
+	this.savem = function(fname, onresponse){
 		HttpUtils.httpReq(
 				'PUT',
-				HttpUtils.url(fname,__FORCE_GET));	
+				HttpUtils.url(fname,__FORCE_GET),
+				undefined,
+				onresponse);
 	};
 	
 	/**

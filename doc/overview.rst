@@ -292,12 +292,16 @@ Several parameters can be tweaked for a more personalized user experience. Their
 +---------------------------------------+-----------------------------------------------------------------------------+-----------------------------+---------+
 | Preference Key                        | Meaning                                                                     | Type                        | Default |
 +=======================================+=============================================================================+=============================+=========+
-| *autosave-delay*                      | The number of seconds between current model backups,                        | integer                     | 15      |
-|                                       | or -1 to disable time-intervalled backups.                                  |                             |         |
+| *autosave-delay*                      | The number of seconds between current model backups,                        | integer                     | 30      |
+|                                       | or -1 to disable time-intervalled backups. Nothing is saved while there are |                             |         |
+|                                       | no unsaved changes.                                                         |                             |         |
 +---------------------------------------+-----------------------------------------------------------------------------+-----------------------------+---------+
 | *autosave-mode*                       | When set to \textit{overwrite}, automatic saving overwrites the             | ENUM(overwrite, backup)     | backup  |
 |                                       | current model on disk (i.e., has the same effect as if you'd clicked        |                             |         |
-|                                       | the save button from the MainMenu toolbar). When set to *backup*,           |                             |         |
+|                                       | the save button from the MainMenu toolbar). A model without a filename is   |                             |         |
+|                                       | saved to its own *.autosave-unnamed.<date>.model* file and stays            |                             |         |
+|                                       | unnamed. A model opened from a backup is only saved to the backup, until    |                             |         |
+|                                       | you save it yourself. When set to *backup*,                                 |                             |         |
 |                                       | automatic saving saves the current model into a temporary file and          |                             |         |
 |                                       | does \emph{not} overwrite the current model on disk.                        |                             |         |
 +---------------------------------------+-----------------------------------------------------------------------------+-----------------------------+---------+
