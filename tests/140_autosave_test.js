@@ -12,6 +12,7 @@ const user_utils = require('./user_utils');
 const model_utils = require('./model_utils');
 const canvas_utils = require('./canvas_utils');
 const div_utils = require('./div_utils');
+const file_dialog_utils = require('./file_dialog_utils');
 const { wait_for_toolbar_button } = require('./page_utils');
 
 // run_tests.sh makes a fresh copy of this folder for each run
@@ -236,7 +237,13 @@ module.exports = {
             backup = new_backups()[0];
         });
         await user_utils.open_atompm(client);
-        client.execute(name => _loadModel(name), ['/' + backup])
+        file_dialog_utils.open_file_dialog(client, '~');
+        file_dialog_utils.expect_no_file(client, backup);
+        client.click('#show_backups');
+        file_dialog_utils.expect_file(client, backup);
+        client.click('#' + div_utils.fix_selector(backup))
+            .saveScreenshot('screenshots/140_autosave_test/show_backups.png')
+            .click('#dialog_btn')
             .waitForElementPresent(div_utils.get_class_div(0), 5000, "Backup loaded")
             .pause(500)
             .assert.titleContains('+ [Unnamed]');

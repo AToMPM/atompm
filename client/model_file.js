@@ -73,6 +73,15 @@ ModelFile = function(){
 	};
 
 	/**
+	 * Returns whether a file is a backup, of a named or an unnamed model
+	 * @param fname the file, with or without its folder
+	 */
+	this.isBackup = function(fname)
+	{
+		return /^\.autosave(-unnamed)?\.(.*\.)?model$/.test(fname.split('/').pop());
+	};
+
+	/**
 	 * Returns the backup of the current model if it is unnamed and was backed up
 	 */
 	this.getUnnamedBackup = function()

@@ -244,7 +244,9 @@ class FileBrowser {
 
 
     /**
-     * Returns a <div> with an interactive file browser within it
+     * Returns a <div> with an interactive file browser within it. Backups are
+     * hidden until the user ticks the checkbox, which is only there if the
+     * current folder has any
      *
      * @param fnames - a complete list of all files in the directory tree
      * structure
@@ -257,8 +259,13 @@ class FileBrowser {
         var fileb = $("<div>"),
             navdiv = $("<div>"),
             input = $("<input>"),
+            backups_label = $("<label>"),
+            backups_checkbox = $("<input>"),
+            backups_text = GUIUtils.getTextSpan(''),
             selection = undefined,
             currfolder = '/',
+            // the files listed last, for when the checkbox changes
+            currfnames = fnames,
             clearSelection =
                 function () {
                     if (selection) {
@@ -327,6 +334,12 @@ class FileBrowser {
                             }
                         }
                     });
+
+                    const nb_backups = files.filter(ModelFile.isBackup).length;
+                    backups_text.html('show backups (' + nb_backups + ')');
+                    backups_label.toggle(nb_backups > 0);
+                    if (!backups_checkbox.prop('checked'))
+                        files = files.filter(fname => !ModelFile.isBackup(fname));
 
                     let all_entries = folders.concat(files);
 
@@ -410,6 +423,7 @@ class FileBrowser {
 
                     clearSelection();
                     currfolder = folder;
+                    currfnames = fnames;
                     div.attr("data-loading", "false");
                 };
 
@@ -421,6 +435,14 @@ class FileBrowser {
 
         fileb.append(navdiv);
         fileb.append(input);
+
+        backups_checkbox.attr("type", 'checkbox')
+            .attr("id", 'show_backups')
+            .change(function () {
+                setCurrentFileBrowserFolder(currfolder, currfnames);
+            });
+        backups_label.append(backups_checkbox).append(backups_text);
+        fileb.append(backups_label);
 
         setCurrentFileBrowserFolder(startfolder ? startfolder : '/', fnames);
 
