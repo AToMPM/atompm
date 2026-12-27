@@ -23,6 +23,9 @@ class TConstants :
 	#the delay between verifications that all changelogs pertaining to the last executed rule have been handled
 	WAIT_ON_CHLOG_DELAY	= 0.02
 
+	#how long to wait for the changelogs of a rule's own changes, in seconds
+	CHLOG_TIMEOUT	= 10
+
 	#console output for various rule/transformation completion cases
 	RULE_SUCCESS_MSG				= 'rule succeeded'
 	''' hergin :: motif-integration :: modify fail message '''
@@ -32,6 +35,7 @@ class TConstants :
 	TRANSFORMATION_DONE			= 'transformation(s) terminated with status :: '
 	TRANSFORMATION_STOPPED 		= 'transformation stopped'
 	REMOTE_APPLICATION_FAILURE = 'ERROR :: rule effects could not be applied :: '
+	CHLOG_TIMEOUT_MSG			= 'rule effects were not received back from the server'
 	NO_NEXT_RULE					= 'ERROR :: failed to choose next rule :: '
 
 	#console output for various debugging messages

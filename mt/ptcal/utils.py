@@ -75,15 +75,21 @@ class Utilities :
 
 
 	'''
-		send a synchronous http request '''
+		send a synchronous http request... 'sequence#' is the asworker's latest
+		sequence# at the time of its answer, if the answer has one '''
 	@staticmethod
 	def httpReq(method,host,uri,data) :
 		headers = {'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*'}
 		conn = httplib.HTTPConnection(host)
 		conn.request(method, uri, json.dumps(data), headers)
 		resp = conn.getresponse()
+		body = resp.read()
 		conn.close()
-		return {'statusCode':resp.status, 'reason':resp.reason}
+		try :
+			sn = json.loads(body).get('sequence#')
+		except (ValueError, AttributeError) :
+			sn = None
+		return {'statusCode':resp.status, 'reason':resp.reason, 'sequence#':sn}
 
 
 	'''

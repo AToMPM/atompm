@@ -62,7 +62,13 @@ class Rewriter(RulePrimitive):
             #print self.condition
 
             ''' hergin :: motif-integration :: start '''
-            self.sendAndApplyDeltaFunc(packet.deltas)
+            try:
+                self.sendAndApplyDeltaFunc(packet.deltas)
+            except Exception as e:
+                self.exception = TransformationException(e)
+                self.exception.packet = packet
+                self.exception.transformation_unit = self
+                return packet
             ''' hergin :: motif-integration :: end '''
 
             self.is_success = True

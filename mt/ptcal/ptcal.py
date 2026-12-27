@@ -267,6 +267,29 @@ class PyTCoreAbstractionLayer :
 
 
     '''
+        handle changelogs until the one with the given sequence# is handled...
+        they arrive over the websocket, so possibly after the answer to the
+        request that caused them '''
+    def _waitForChangelog(self,sn) :
+        deadline = time.time() + TC.CHLOG_TIMEOUT
+        while True :
+            self._handleChangelogs()
+            with self._lock :
+                if utils.sn2int(self._aswNextSequenceNumber) > utils.sn2int(sn) :
+                    return
+                # one may have arrived since _handleChangelogs()
+                if any(c['sequence#'] == self._aswNextSequenceNumber
+                        for c in self._changelogs) :
+                    continue
+                remaining = deadline - time.time()
+                if remaining <= 0 :
+                    # the feedback for this step won't arrive either
+                    self._mtContexts[-1].setLastStepFeedbackReceived()
+                    raise Exception(TC.CHLOG_TIMEOUT_MSG)
+                self._lock.wait(remaining)
+
+
+    '''
         load a model (and its metamodels)
 
         1. compile the provided model into a himesis graph and save it to self._M
@@ -674,6 +697,7 @@ class PyTCoreAbstractionLayer :
     def onchangelog(self,c) :
         self._lock.acquire()
         self._changelogs.append(c)
+        self._lock.notify_all()
         self._lock.release()
 
 
@@ -927,6 +951,8 @@ class PyTCoreAbstractionLayer :
         sendAndApplyDelta()
         If debug mode:
             Sends and applies the inputted deltas to the model and UI instance.
+            buildEditHttpReq() undoes the deltas in our model, so the next match
+            has to wait until they are back.
         else:
             Collect deltas in a globalDeltas variable to handle later
     '''
@@ -938,7 +964,7 @@ class PyTCoreAbstractionLayer :
                 self.stop()
                 self._aswPrintReq(TC.REMOTE_APPLICATION_FAILURE + resp['reason'])
                 return
-            self._handleChangelogs()
+            self._waitForChangelog(resp['sequence#'])
         else:
             self.globalDeltas.extend(deltas)
         self.packet.deltas = []
