@@ -49,8 +49,6 @@ var __user = undefined,
 	__aswid,
 	__disconnected = false,
 	__loading = false,
-	__lastLoad,
-	__modelFiles = {},
 	__prefs,
 	__typeToCreate,
 	__loadedToolbars = {},
@@ -75,49 +73,6 @@ AtomPMClient = function(){
 	
 	return this;
 }();
-
-
-/**
- * Automatically saves the current model, if it has unsaved changes.
- * 
- * If mode == backup, save the current model into a backup file
- * If mode == overwrite, overwrite the current file model. An unnamed model
- * is saved into a backup file, and stays unnamed
- */
-function __autosave(mode)
-{
-	if( __disconnected || __loading || __isSaved() )
-		return;
-
-	if( mode == 'backup' )
-	{
-		if( __saveas )
-		{
-			var matches = __saveas.match(/(.*\/)(.*)/);
-			_saveModel(matches[1]+'.autosave.'+matches[2],true,true);
-		}
-		else
-			_saveModel(undefined,true,true);
-	}
-	else if( mode == 'overwrite' )
-		// without a file to overwrite, this is only a backup
-		_saveModel(undefined,!__saveas,true);
-}
-
-
-/**
- * Launches the autosave daemon, which automatically tries to
- * save the model based on the interval stored in the preferences
- * array
- */
-function __launchAutosave()
-{
-	if( __prefs['autosave-delay']['value'] > 0 )
-		window.setInterval(
-				__autosave, 
-				__prefs['autosave-delay']['value'] * 1000,
-				__prefs['autosave-mode']['value']);
-}
 
 
 
@@ -269,73 +224,24 @@ function _loadModel(fname)
 			'invalid extension... loadable models are "*.model" files');
 	else
 	{
-		const matches = fname.match(/(.*)\.autosave\.(.+\.model)/);
-		const unnamed = fname.split('/').pop() == __DEFAULT_SAVEAS;
-		const saveas = unnamed ? undefined :
-			matches ? matches[1]+matches[2] : fname;
+		const saveas = ModelFile.getSaveas(fname);
 
 		__loading = true;
-		__lastLoad = {
-			'model': HttpUtils.url(fname,__NO_WID),
-			'old_saveas': __saveas,
-			'saveas': saveas};
+		ModelFile.startLoad(fname);
 		DataUtils.loadm(fname, false, loaded => {
 			__loading = false;
 			// after a failed load, the canvas still shows the old model
 			if( loaded )
 			{
 				__saveas = saveas;
-				WindowManagement.setWindowTitle(unnamed);
+				WindowManagement.setWindowTitle(! saveas);
 			}
 			else
-				__lastLoad = undefined;
+				ModelFile.cancelLoad();
 		});
 		if (__msg != '' && __msg != null)
 			WindowManagement.openDialog(_CUSTOM,{'widgets':[{'id':'1','type':'text','label':'text message','default':''}],"title":__msg});
 	}
-}
-
-/**
- * Keeps __saveas matched to the model on the canvas when a RESETM step
- * replaces it: undoing or redoing a load brings back that model's file. If the
- * file isn't known, the model becomes unnamed.
- *
- * __modelFiles maps the name the server gives each loaded model to its file.
- * An insert gives the model a new name but not a new file, so both names share
- * one entry.
- *
- * @param step the RESETM step
- * @return whether the model now has unsaved changes
- */
-function __updateSaveas(step)
-{
-	// the state sent when joining a session has no names
-	if( step['new_name'] == undefined )
-		return ! step['load'];
-
-	/* the answer to our own load can arrive before or after this step, so
-		__saveas may already be the new file */
-	const own_load = step['load'] && __lastLoad &&
-		step['new_name'].startsWith(__lastLoad['model']) ? __lastLoad : undefined;
-
-	const old_file = (__modelFiles[step['old_name']] ??= {});
-	old_file['saveas'] = own_load ? own_load['old_saveas'] : __saveas;
-
-	// 'insert' is an offset, which can be 0
-	if( typeof step['insert'] == 'number' )
-	{
-		__modelFiles[step['new_name']] = old_file;
-		return true;
-	}
-
-	if( own_load )
-	{
-		__modelFiles[step['new_name']] = {'saveas': own_load['saveas']};
-		__lastLoad = undefined;
-	}
-	__saveas = __modelFiles[step['new_name']]?.['saveas'];
-	// our own load is only unnamed when it opened the backup of an unnamed model
-	return ! step['load'] || Boolean(own_load && ! __saveas);
 }
 
 /**
@@ -355,16 +261,14 @@ function _loadToolbar(fname)
 /* save model
 
 	1. if no filename is specified,
-		a) if autosave is specified,
-			- if __saveas is specified, use it
-			- otherwise, use __DEFAULT_SAVEAS
+		a) if __saveas is specified, use it
 		b) else, ask the user to choose a file to save to (first time user saves a model)
 	2. otherwise, if an incorrect filename is specified, show error and return
 	3. save model 
 	4. if this isn't an automated backup (i.e., the backup flag is unset), 
 		remember filename in __saveas and adjust window title to reflect fact that
 		all changes are saved */
-function _saveModel(fname,backup,autosave)
+function _saveModel(fname,backup)
 {
 	/* the session is gone, and after a server restart our worker id may belong
 		to someone else's session */
@@ -383,7 +287,7 @@ function _saveModel(fname,backup,autosave)
 	}
 
 	if( fname == undefined ) {
-		if (!autosave && (__saveas == undefined || __saveas == null)) {
+		if (!__saveas) {
 			var options = {'extensions':['\\.model'],
 						   'multipleChoice':false,
 						   'manualInput':true,
@@ -397,7 +301,7 @@ function _saveModel(fname,backup,autosave)
 			WindowManagement.openDialog(_FILE_BROWSER,options,callback);
 			return;
 		} else {
-			fname = (__saveas || __DEFAULT_SAVEAS);
+			fname = __saveas;
 		}
 	} else if( ! __isModel(fname) )	{
 		WindowManagement.openDialog(

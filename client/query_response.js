@@ -394,7 +394,7 @@ function __handleChangelog(changelog,seqNum,hitchhiker,cid)
 							__createEdge( segments[edgeId], linkStyle, edgeId, id);
 					}
 				}
-				WindowManagement.setWindowTitle(__updateSaveas(step));
+				WindowManagement.setWindowTitle(ModelFile.handleReset(step));
 			}
 
 			else if( step['op'] == 'SYSOUT' )

@@ -123,7 +123,7 @@ function __initClient()
 							_loadModel(prefs['autoloaded-model']['value']);
 
 						// Collaboration.enableCollaborationLinks();
-						__launchAutosave();
+						ModelFile.launchAutosave();
 					});
 			}
 
@@ -145,7 +145,7 @@ function __initClient()
 							function (prefs) {
 								__prefs = prefs;
 								// Collaboration.enableCollaborationLinks();
-								__launchAutosave();
+								ModelFile.launchAutosave();
 							});
 					});
 			}
@@ -164,7 +164,7 @@ function __initClient()
 							function (prefs) {
 								__prefs = prefs;
 								// Collaboration.enableCollaborationLinks();
-								__launchAutosave();
+								ModelFile.launchAutosave();
 							});
 					});
 			}
