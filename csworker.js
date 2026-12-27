@@ -211,6 +211,15 @@ const _utils = require('./utils');
 
 const logger = require('./logger.js')
 
+/* returns when a model's autosave backup was written, in ms... undefined if it
+    has no backup or the model itself is newer */
+function __newerBackupDate(path) {
+    const backup = _path.join(_path.dirname(path), '.autosave.' + _path.basename(path));
+    const [date, backupDate] = [path, backup].map(
+        f => _fs.statSync(f, {throwIfNoEntry: false})?.mtimeMs);
+    return backupDate > date ? backupDate : undefined;
+}
+
 module.exports = {
     '__REGEN_ICON_RETRY_DELAY_MS': 200,
     '__asmm2csmm': {},
@@ -1329,6 +1338,8 @@ module.exports = {
                 } catch (e) {
                     return __postBadReqErrorMsg(resp, 'cannot read ' + reqData['m']);
                 }
+                const backupDate = reqData['insert'] ? undefined :
+                    __newerBackupDate('./users/' + reqData['m']);
                 actions = [_fs.readFile('./users/' + reqData['m'], 'utf8'),
                     function (_mData) {
                         try {
@@ -1356,7 +1367,10 @@ module.exports = {
                     });
                 _do.chain(actions)(
                     function () {
-                        __postMessage({'statusCode': 202, 'respIndex': resp});
+                        __postMessage({
+                            'statusCode': 202,
+                            'data': {'newerBackup': backupDate},
+                            'respIndex': resp});
                     },
                     function (err) {
                         let MISSING_MM_ERROR = 'metamodel not loaded :: ';

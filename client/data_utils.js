@@ -305,7 +305,8 @@ DataUtils = function(){
 				ii. otherwise, return to step 1. */
 	/**
 	 * Request that the specified model be loaded
-	 * @param ondone called with whether the model was loaded
+	 * @param ondone called with whether the model was loaded and, if its backup
+	 * is newer, the date of the backup in ms
 	 */
     this.loadm = function (fname, insert, ondone = () => {}) {
         HttpUtils.httpReq(
@@ -318,7 +319,7 @@ DataUtils = function(){
             function (statusCode, resp) {
                 if (utils.isHttpSuccessCode(statusCode)) {
                     ModelFile.setSaved(! insert);
-                    ondone(true);
+                    ondone(true, utils.jsonp(resp)['data']['newerBackup']);
                     return;
                 }
 

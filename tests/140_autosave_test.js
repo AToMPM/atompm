@@ -97,6 +97,21 @@ function draw_class(client) {
     canvas_utils.create_class(client, 100, 200, 0);
 }
 
+// Write a model, and a newer backup of it without any elements.
+function write_model_and_backup(name) {
+    const file = user_folder + name + '.model';
+    const backup = JSON.parse(fs.readFileSync(user_folder + model, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify(backup));
+    const minute_ago = Date.now() / 1000 - 60;
+    fs.utimesSync(file, minute_ago, minute_ago);
+
+    for (const half of [backup.asm, backup.csm]) {
+        half.nodes = {};
+        half.edges = [];
+    }
+    fs.writeFileSync(user_folder + '.autosave.' + name + '.model', JSON.stringify(backup));
+}
+
 function press(client, key) {
     client.perform(function () {
         return this.actions({ async: false }).sendKeys(key);
@@ -128,12 +143,15 @@ module.exports = {
     'Lost connection keeps the backup': function (client) {
         let nodes, dialogs;
 
-        // someone who opens a model after a crash still needs its backup
-        client.perform(() => fs.writeFileSync(backup_file, 'newer backup'));
+        // older than the model, as autosave would also wait while a newer one is offered
+        client.perform(() => {
+            fs.writeFileSync(backup_file, 'older backup');
+            fs.utimesSync(backup_file, 0, 0);
+        });
         model_utils.load_multiple_models(client, [model]);
         client.pause(2500 * AUTOSAVE_SECONDS)
             .perform(() => {
-                client.assert.strictEqual(fs.readFileSync(backup_file, 'utf8'), 'newer backup',
+                client.assert.strictEqual(fs.readFileSync(backup_file, 'utf8'), 'older backup',
                     "Opening a model leaves its backup alone");
             });
 
@@ -174,6 +192,9 @@ module.exports = {
                 .assert.visible('#div_dialog_0', key + " leaves the lost connection dialog open");
         }
         client.assert.textContains('#div_dialog_0', 'reload the page');
+
+        // the next tests load this model without being offered the backup
+        client.perform(() => fs.rmSync(backup_file));
     },
 
     'Failed load leaves the file alone': async function (client) {
@@ -269,15 +290,9 @@ module.exports = {
     'Opened backup is unsaved work': async function (client) {
         const name = '/restored.model';
         const file = user_folder + name;
-        const text = fs.readFileSync(user_folder + model, 'utf8');
         const nodes = count_nodes(user_folder + model);
-        const backup = JSON.parse(text);
-        for (const half of [backup.asm, backup.csm]) {
-            half.nodes = {};
-            half.edges = [];
-        }
-        fs.writeFileSync(file, text);
-        fs.writeFileSync(user_folder + '.autosave.restored.model', JSON.stringify(backup));
+        write_model_and_backup('restored');
+        const text = fs.readFileSync(file, 'utf8');
 
         set_autosave_mode('overwrite');
         await user_utils.open_atompm(client);
@@ -294,6 +309,53 @@ module.exports = {
         // from now on, autosave overwrites the model again
         client.execute(name => _insertModel(name), [model]);
         client.waitUntil(() => count_nodes(file) === nodes, 10000, 100, "Autosave writes the model");
+    },
+
+    'Newer backup is offered': async function (client) {
+        const name = '/offered.model';
+        const file = user_folder + name;
+        const backup = user_folder + '.autosave.offered.model';
+        const trashed = user_folder + '_Trash_/.autosave.offered.model';
+        const nodes = count_nodes(user_folder + model);
+        const open_button = '#open_backup';
+        const keep_button = '#keep_version';
+
+        write_model_and_backup('offered');
+        set_autosave_mode('backup');
+        await user_utils.open_atompm(client);
+
+        client.execute(name => _loadModel(name), [name]);
+        client.waitForElementVisible(open_button, 5000, "Backup is offered");
+        // an unsaved change, as another user can make
+        client.execute(name => _insertModel(name), [model]);
+        client.expect.title().to.contain('+ offered').before(5000);
+        press(client, client.Keys.ESCAPE);
+        client.pause(3 * AUTOSAVE_SECONDS * 1000)
+            .assert.visible(open_button, "Escape doesn't answer")
+            .perform(() => client.assert.equal(count_nodes(backup), 0,
+                "Autosave waits for the answer"));
+
+        client.click(open_button)
+            .waitForElementNotPresent(open_button, 2000, "Dialog closes");
+        client.waitUntil(async () => !await client.execute(() => __loading), 5000, 100, "Backup is loaded");
+        client.assert.titleContains('+ offered')
+            .perform(() => client.assert.equal(count_nodes(file), nodes, "Model is unchanged"));
+        client.execute(() => _saveModel());
+        client.waitUntil(() => count_nodes(file) === 0, 5000, 100, "Backup was opened");
+
+        client.execute(name => _loadModel(name), [name]);
+        client.waitUntil(async () => !await client.execute(() => __loading), 5000, 100, "Model is loaded");
+        client.assert.not.elementPresent(open_button, "Older backup is not offered");
+
+        client.perform(() => write_model_and_backup('offered'));
+        client.execute(name => _loadModel(name), [name]);
+        client.waitForElementVisible(keep_button, 5000, "Backup is offered")
+            .click(keep_button)
+            .waitForElementNotPresent(keep_button, 2000, "Dialog closes");
+        client.waitUntil(() => count_nodes(trashed) === 0 && !fs.existsSync(backup), 5000, 100,
+            "Backup is moved to the trash");
+        client.assert.not.titleContains('+')
+            .perform(() => client.assert.equal(count_nodes(file), nodes, "Model is kept"));
     },
 
     'Undoing a load restores the file name': async function (client) {

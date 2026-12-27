@@ -539,6 +539,30 @@ WindowManagement = function(){
 			__dialog_stack[__dialog_stack.length-1].data('permanent', true);
 		}
 	
+		else if( type == __NEWER_BACKUP )
+			/* args: date
+				callback: called with whether to open the backup */
+		{
+			const button = (id,label,open) =>
+				$('<button>').attr('id',id).html(label).click(() => {
+					__dialog_stack[__dialog_stack.length-1].data('permanent', false);
+					BehaviorManager.handleUserEvent(__EVENT_OKAYED_DIALOG);
+					callback(open);
+				});
+			GUIUtils.setupAndShowDialog(
+				[GUIUtils.getTextSpan(
+					'There is a newer backup of this model, from '+args['date']+'.\n'+
+					'Open the backup?'),
+				 $('<div>').append(
+					button('open_backup','open the backup',true),
+					button('keep_version','keep this version',false))],
+				undefined,
+				__NO_BUTTONS,
+				'newer backup');
+			// enter and escape don't answer, as one answer removes the backup
+			__dialog_stack[__dialog_stack.length-1].data('permanent', true);
+		}
+
 		else if( type == _FILE_BROWSER )
 			/* args: extensions,manualInput,title,startDir */
 		{

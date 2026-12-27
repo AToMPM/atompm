@@ -34,6 +34,9 @@ ModelFile = function(){
 
 	let saved = true;
 
+	// whether the user is being asked about a newer backup
+	let offering_backup = false;
+
 	/**
 	 * Returns whether the current model has no unsaved changes
 	 */
@@ -115,11 +118,38 @@ ModelFile = function(){
 		if( backup.replace(/^\//,'') == saveas.replace(/^\//,'') )
 			return;
 
+		moveToTrash(backup);
+	};
+
+	function moveToTrash(backup)
+	{
 		DataUtils.deleteFromCloud(
 			HttpUtils.url(backup+'.file',__NO_WID),
 			(statusCode,resp) => {
 				if( ! utils.isHttpSuccessCode(statusCode) )
 					console.warn('could not remove '+backup+' :: '+resp);
+			});
+	}
+
+	/**
+	 * Asks whether to open the backup of the model that was just loaded instead.
+	 * If not, the backup moves to the trash. Autosave waits for the answer, as it
+	 * would replace the backup
+	 * @param date the date of the backup, in ms
+	 */
+	this.offerBackup = function(date)
+	{
+		const backup = ModelFile.getBackup();
+		offering_backup = true;
+		WindowManagement.openDialog(
+			__NEWER_BACKUP,
+			{'date': new Date(date).toLocaleString(undefined,{'dateStyle':'medium','timeStyle':'short'})},
+			open => {
+				offering_backup = false;
+				if( open )
+					_loadModel(backup);
+				else
+					moveToTrash(backup);
 			});
 	};
 
@@ -237,7 +267,7 @@ ModelFile = function(){
 	 */
 	function autosave(mode)
 	{
-		if( __disconnected || __loading || saved )
+		if( __disconnected || __loading || offering_backup || saved )
 			return;
 
 		if( mode == 'backup' || (mode == 'overwrite' && (! __saveas || from_backup)) )

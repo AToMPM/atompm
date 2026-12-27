@@ -213,7 +213,7 @@ function _insertModel(fname)
  * Loads a model from the selected file name. This automatically
  * strips out the .autosave portion of the filename, if it is
  * present. A backup opens as unsaved, and the backup of an unnamed model also
- * as unnamed
+ * as unnamed. If the model has a newer backup, the user is asked which to open
  * 
  * @param fname the name of the file to load
  */
@@ -227,11 +227,15 @@ function _loadModel(fname)
 	{
 		__loading = true;
 		const load = ModelFile.startLoad(fname);
-		DataUtils.loadm(fname, false, loaded => {
+		DataUtils.loadm(fname, false, (loaded, newer_backup) => {
 			__loading = false;
 			// after a failed load, the canvas still shows the old model
 			if( loaded )
+			{
 				ModelFile.finishLoad(load);
+				if( newer_backup )
+					ModelFile.offerBackup(newer_backup);
+			}
 			else
 				ModelFile.cancelLoad();
 		});
