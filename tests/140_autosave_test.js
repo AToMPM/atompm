@@ -266,6 +266,36 @@ module.exports = {
         });
     },
 
+    'Opened backup is unsaved work': async function (client) {
+        const name = '/restored.model';
+        const file = user_folder + name;
+        const text = fs.readFileSync(user_folder + model, 'utf8');
+        const nodes = count_nodes(user_folder + model);
+        const backup = JSON.parse(text);
+        for (const half of [backup.asm, backup.csm]) {
+            half.nodes = {};
+            half.edges = [];
+        }
+        fs.writeFileSync(file, text);
+        fs.writeFileSync(user_folder + '.autosave.restored.model', JSON.stringify(backup));
+
+        set_autosave_mode('overwrite');
+        await user_utils.open_atompm(client);
+        client.execute(name => _loadModel(name), ['/.autosave.restored.model']);
+        client.expect.title().to.contain('+ restored').before(5000);
+        client.pause(3 * AUTOSAVE_SECONDS * 1000)
+            .assert.titleContains('+ restored')
+            .perform(() => client.assert.ok(fs.readFileSync(file, 'utf8') === text,
+                "Autosave didn't change the model"));
+
+        client.execute(() => _saveModel());
+        client.waitUntil(() => count_nodes(file) === 0, 5000, 100, "Save writes the model");
+
+        // from now on, autosave overwrites the model again
+        client.execute(name => _insertModel(name), [model]);
+        client.waitUntil(() => count_nodes(file) === nodes, 10000, 100, "Autosave writes the model");
+    },
+
     'Undoing a load restores the file name': async function (client) {
         const undo_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/undo"]';
         const redo_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/redo"]';

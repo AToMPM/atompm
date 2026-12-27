@@ -300,7 +300,8 @@ Several parameters can be tweaked for a more personalized user experience. Their
 |                                       | current model on disk (i.e., has the same effect as if you'd clicked        |                             |         |
 |                                       | the save button from the MainMenu toolbar). A model without a filename is   |                             |         |
 |                                       | saved to its own *.autosave-unnamed.<date>.model* file and stays            |                             |         |
-|                                       | unnamed. When set to *backup*,                                              |                             |         |
+|                                       | unnamed. A model opened from a backup is only saved to the backup, until    |                             |         |
+|                                       | you save it yourself. When set to *backup*,                                 |                             |         |
 |                                       | automatic saving saves the current model into a temporary file and          |                             |         |
 |                                       | does \emph{not} overwrite the current model on disk.                        |                             |         |
 +---------------------------------------+-----------------------------------------------------------------------------+-----------------------------+---------+

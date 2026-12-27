@@ -20,6 +20,10 @@ ModelFile = function(){
 		first autosave */
 	let unnamed_backup;
 
+	/* whether the current model was opened from a backup and not saved since...
+		until then, autosave must not change the file it is a backup of */
+	let from_backup = false;
+
 	/* maps the name the server gives each loaded model to its file... an insert
 		gives the model a new name but not a new file, so both names share one
 		entry */
@@ -90,13 +94,17 @@ ModelFile = function(){
 	};
 
 	/**
-	 * Moves the backup of an unnamed model to the trash. Call once the model is
-	 * saved under a name
-	 * @param backup the backup, undefined if there is none
+	 * Call when the server has saved the model to a file other than its backup.
+	 * If the model was unnamed, its backup moves to the trash
+	 * @param backup the backup it had as an unnamed model, undefined if none
 	 * @param saveas the file the model was saved to
 	 */
-	this.removeUnnamedBackup = function(backup,saveas)
+	this.finishSave = function(backup,saveas)
 	{
+		// another model may have been loaded in the meantime
+		if( __saveas == saveas )
+			from_backup = false;
+
 		if( ! backup )
 			return;
 
@@ -141,9 +149,11 @@ ModelFile = function(){
 			'model': HttpUtils.url(fname,__NO_WID),
 			'old_saveas': __saveas,
 			'old_backup': unnamed_backup,
+			'old_from_backup': from_backup,
 			'saveas': ModelFile.getSaveas(fname),
 			// keep using an opened backup, unless it's in another folder (the trash)
-			'backup': fname.match(UNNAMED_BACKUP) ? fname : undefined};
+			'backup': fname.match(UNNAMED_BACKUP) ? fname : undefined,
+			'from_backup': ModelFile.isBackup(fname)};
 		return last_load;
 	};
 
@@ -155,8 +165,8 @@ ModelFile = function(){
 	{
 		__saveas = load['saveas'];
 		unnamed_backup = load['backup'];
-		// the backup of an unnamed model opens as unsaved
-		ModelFile.setSaved(Boolean(__saveas));
+		from_backup = load['from_backup'];
+		ModelFile.setSaved(! from_backup);
 	};
 
 	/**
@@ -192,6 +202,7 @@ ModelFile = function(){
 		const old_file = (files[step['old_name']] ??= {});
 		old_file['saveas'] = own_load ? own_load['old_saveas'] : __saveas;
 		old_file['backup'] = own_load ? own_load['old_backup'] : unnamed_backup;
+		old_file['from_backup'] = own_load ? own_load['old_from_backup'] : from_backup;
 
 		// 'insert' is an offset, which can be 0
 		if( typeof step['insert'] == 'number' )
@@ -203,29 +214,33 @@ ModelFile = function(){
 
 		if( own_load )
 		{
-			files[step['new_name']] =
-				{'saveas': own_load['saveas'], 'backup': own_load['backup']};
+			files[step['new_name']] = {
+				'saveas': own_load['saveas'],
+				'backup': own_load['backup'],
+				'from_backup': own_load['from_backup']};
 			last_load = undefined;
 		}
-		__saveas = files[step['new_name']]?.['saveas'];
-		unnamed_backup = files[step['new_name']]?.['backup'];
-		// our own load is only unnamed when it opened the backup of an unnamed model
-		ModelFile.setSaved(Boolean(step['load'] && ! (own_load && ! __saveas)));
+		const file = files[step['new_name']] || {};
+		__saveas = file['saveas'];
+		unnamed_backup = file['backup'];
+		from_backup = Boolean(file['from_backup']);
+		ModelFile.setSaved(Boolean(step['load']) && ! from_backup);
 	};
 
 	/**
 	 * Automatically saves the current model, if it has unsaved changes.
 	 *
 	 * If mode == backup, save the current model into a backup file
-	 * If mode == overwrite, overwrite the current file model. An unnamed model
-	 * is saved into a backup file, and stays unnamed
+	 * If mode == overwrite, overwrite the current file model. An unnamed model,
+	 * or one opened from a backup, is saved into a backup file until the user
+	 * saves it
 	 */
 	function autosave(mode)
 	{
 		if( __disconnected || __loading || saved )
 			return;
 
-		if( mode == 'backup' || (mode == 'overwrite' && ! __saveas) )
+		if( mode == 'backup' || (mode == 'overwrite' && (! __saveas || from_backup)) )
 			_saveModel(ModelFile.getBackup(),true);
 		else if( mode == 'overwrite' )
 			_saveModel(__saveas);

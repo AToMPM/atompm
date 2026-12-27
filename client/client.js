@@ -212,7 +212,8 @@ function _insertModel(fname)
 /**
  * Loads a model from the selected file name. This automatically
  * strips out the .autosave portion of the filename, if it is
- * present. The backup of an unnamed model opens as unnamed and unsaved
+ * present. A backup opens as unsaved, and the backup of an unnamed model also
+ * as unnamed
  * 
  * @param fname the name of the file to load
  */
@@ -311,7 +312,7 @@ function _saveModel(fname,backup)
 		if( utils.isHttpSuccessCode(statusCode) )
 		{
 			if( ! backup )
-				ModelFile.removeUnnamedBackup(unnamed_backup, fname);
+				ModelFile.finishSave(unnamed_backup, fname);
 			return;
 		}
 		if( ! backup )
