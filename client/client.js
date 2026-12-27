@@ -224,18 +224,13 @@ function _loadModel(fname)
 			'invalid extension... loadable models are "*.model" files');
 	else
 	{
-		const saveas = ModelFile.getSaveas(fname);
-
 		__loading = true;
-		ModelFile.startLoad(fname);
+		const load = ModelFile.startLoad(fname);
 		DataUtils.loadm(fname, false, loaded => {
 			__loading = false;
 			// after a failed load, the canvas still shows the old model
 			if( loaded )
-			{
-				__saveas = saveas;
-				ModelFile.setSaved(Boolean(saveas));
-			}
+				ModelFile.finishLoad(load);
 			else
 				ModelFile.cancelLoad();
 		});
@@ -311,9 +306,14 @@ function _saveModel(fname,backup)
 	}
 
 	const old_saveas = __saveas;
+	const unnamed_backup = ModelFile.getUnnamedBackup();
 	DataUtils.savem(fname, (statusCode, resp) => {
 		if( utils.isHttpSuccessCode(statusCode) )
+		{
+			if( ! backup )
+				ModelFile.removeUnnamedBackup(unnamed_backup, fname);
 			return;
+		}
 		if( ! backup )
 		{
 			__saveas = old_saveas;

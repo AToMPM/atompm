@@ -208,13 +208,21 @@ module.exports = {
 
     'Unnamed model stays unnamed': async function (client) {
         const save_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/saveModel"]';
-        const unnamed_backup = user_folder + '.autosave.model';
+        const list_backups = () => fs.readdirSync(user_folder)
+            .filter(name => name.startsWith('.autosave-unnamed.') && name.endsWith('.model'));
+
+        // the backup of another window
+        const other_backup = user_folder + '.autosave-unnamed.other.model';
+        fs.writeFileSync(other_backup, 'other backup');
+        const old_backups = list_backups();
+        const new_backups = () => list_backups().filter(name => !old_backups.includes(name));
+        let backup;
 
         set_autosave_mode('overwrite');
         await user_utils.open_atompm(client);
         draw_class(client);
 
-        client.waitUntil(() => count_nodes(unnamed_backup) === 1, 10000, 100,
+        client.waitUntil(() => count_nodes(user_folder + new_backups()[0]) === 1, 10000, 100,
             "Autosave writes a backup of the unnamed model");
         client.pause(500)
             .assert.titleContains('+ [Unnamed]');
@@ -224,14 +232,31 @@ module.exports = {
             .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
 
         // the same after opening its backup
+        await client.perform(() => {
+            backup = new_backups()[0];
+        });
         await user_utils.open_atompm(client);
-        client.execute(name => _loadModel(name), ['/.autosave.model'])
+        client.execute(name => _loadModel(name), ['/' + backup])
             .waitForElementPresent(div_utils.get_class_div(0), 5000, "Backup loaded")
             .pause(500)
             .assert.titleContains('+ [Unnamed]');
         wait_for_toolbar_button(client, save_button, "save");
         client.click(save_button)
             .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
+
+        // autosave keeps using the opened backup, until the model has a name
+        client.pause(3 * AUTOSAVE_SECONDS * 1000)
+            .perform(() => client.assert.deepStrictEqual(new_backups(), [backup],
+                "The model still has one backup"))
+            .execute(name => _saveModel(name), ['/named.model']);
+        client.waitUntil(() => new_backups().length === 0, 5000, 100,
+            "Saving the model removes its backup");
+        client.perform(() => {
+            client.assert.equal(count_nodes(user_folder + 'named.model'), 1, "Model saved");
+            client.assert.ok(fs.existsSync(user_folder + '_Trash_/' + backup), "Backup is in the trash");
+            client.assert.equal(fs.readFileSync(other_backup, 'utf8'), 'other backup',
+                "The other backup is unchanged");
+        });
     },
 
     'Undoing a load restores the file name': async function (client) {

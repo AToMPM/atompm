@@ -9,7 +9,7 @@ It sometimes happens you are stuck in edge editing mode and cannot get out. This
 
 If for some reason this did not work, restart AToMPM. **Do not load your model**. Instead, load the *.autosave.<model-name>.model* file, which is AToMPM's way of backing up your work. It will contain a recent version of your model, but not necessarily the latest.
 
-If you had never saved the model, its backup is called *.autosave.model*. It opens as an unnamed model, so save it under a name of your own: the next unnamed model you work on is backed up to the same file.
+If you had never saved the model, its backup is called *.autosave-unnamed.<date>.model*, with the date and time of its first backup, and is in your main folder. It opens as an unnamed model. Once you save it under a name of your own, the backup is moved to the *_Trash_* folder. Older versions of AToMPM used *.autosave.model* for all unnamed models.
 
 #. AToMPM says "lost connection to back-end"!
 
