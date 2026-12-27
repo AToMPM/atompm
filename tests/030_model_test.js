@@ -108,6 +108,9 @@ module.exports = {
         let new_filename = 'Test2.model';
         model_utils.load_multiple_models(client, [filename]);
         model_utils.save_model(client, "~", old_filename);
+        // the file window lists the files only once, when it opens
+        client.waitUntil(() => fs.existsSync('./users/testuser/' + old_filename), 5000, 50,
+            "Model saved");
 
         file_dialog_utils.open_file_dialog(client, "~");
         file_dialog_utils.rename_file(client, old_filename, new_filename);
