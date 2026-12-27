@@ -257,7 +257,7 @@ function _insertModel(fname)
 /**
  * Loads a model from the selected file name. This automatically
  * strips out the .autosave portion of the filename, if it is
- * present
+ * present. The backup of an unnamed model opens as unnamed and unsaved
  * 
  * @param fname the name of the file to load
  */
@@ -270,7 +270,9 @@ function _loadModel(fname)
 	else
 	{
 		const matches = fname.match(/(.*)\.autosave\.(.+\.model)/);
-		const saveas = matches ? matches[1]+matches[2] : fname;
+		const unnamed = fname.split('/').pop() == __DEFAULT_SAVEAS;
+		const saveas = unnamed ? undefined :
+			matches ? matches[1]+matches[2] : fname;
 
 		__loading = true;
 		__lastLoad = {
@@ -281,7 +283,10 @@ function _loadModel(fname)
 			__loading = false;
 			// after a failed load, the canvas still shows the old model
 			if( loaded )
+			{
 				__saveas = saveas;
+				WindowManagement.setWindowTitle(unnamed);
+			}
 			else
 				__lastLoad = undefined;
 		});
@@ -300,12 +305,13 @@ function _loadModel(fname)
  * one entry.
  *
  * @param step the RESETM step
+ * @return whether the model now has unsaved changes
  */
 function __updateSaveas(step)
 {
 	// the state sent when joining a session has no names
 	if( step['new_name'] == undefined )
-		return;
+		return ! step['load'];
 
 	/* the answer to our own load can arrive before or after this step, so
 		__saveas may already be the new file */
@@ -319,7 +325,7 @@ function __updateSaveas(step)
 	if( typeof step['insert'] == 'number' )
 	{
 		__modelFiles[step['new_name']] = old_file;
-		return;
+		return true;
 	}
 
 	if( own_load )
@@ -328,6 +334,8 @@ function __updateSaveas(step)
 		__lastLoad = undefined;
 	}
 	__saveas = __modelFiles[step['new_name']]?.['saveas'];
+	// our own load is only unnamed when it opened the backup of an unnamed model
+	return ! step['load'] || Boolean(own_load && ! __saveas);
 }
 
 /**

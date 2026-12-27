@@ -11,6 +11,7 @@ const net = require('net');
 const user_utils = require('./user_utils');
 const model_utils = require('./model_utils');
 const canvas_utils = require('./canvas_utils');
+const div_utils = require('./div_utils');
 const { wait_for_toolbar_button } = require('./page_utils');
 
 // run_tests.sh makes a fresh copy of this folder for each run
@@ -218,6 +219,16 @@ module.exports = {
         client.pause(500)
             .assert.titleContains('+ [Unnamed]');
 
+        wait_for_toolbar_button(client, save_button, "save");
+        client.click(save_button)
+            .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
+
+        // the same after opening its backup
+        await user_utils.open_atompm(client);
+        client.execute(name => _loadModel(name), ['/.autosave.model'])
+            .waitForElementPresent(div_utils.get_class_div(0), 5000, "Backup loaded")
+            .pause(500)
+            .assert.titleContains('+ [Unnamed]');
         wait_for_toolbar_button(client, save_button, "save");
         client.click(save_button)
             .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
