@@ -189,7 +189,7 @@ for lists of choices.
   TBC.
 
 *function _undo()*
-  Undo the last performed action.
+  Undo the last performed action. Undoing or redoing the loading of a model also restores the file name it is saved to.
 
 
 *function _unloadToolbar(tb)*

@@ -49,6 +49,8 @@ var __user = undefined,
 	__aswid,
 	__disconnected = false,
 	__loading = false,
+	__lastLoad,
+	__modelFiles = {},
 	__prefs,
 	__typeToCreate,
 	__loadedToolbars = {},
@@ -271,15 +273,61 @@ function _loadModel(fname)
 		const saveas = matches ? matches[1]+matches[2] : fname;
 
 		__loading = true;
+		__lastLoad = {
+			'model': HttpUtils.url(fname,__NO_WID),
+			'old_saveas': __saveas,
+			'saveas': saveas};
 		DataUtils.loadm(fname, false, loaded => {
 			__loading = false;
 			// after a failed load, the canvas still shows the old model
 			if( loaded )
 				__saveas = saveas;
+			else
+				__lastLoad = undefined;
 		});
 		if (__msg != '' && __msg != null)
 			WindowManagement.openDialog(_CUSTOM,{'widgets':[{'id':'1','type':'text','label':'text message','default':''}],"title":__msg});
 	}
+}
+
+/**
+ * Keeps __saveas matched to the model on the canvas when a RESETM step
+ * replaces it: undoing or redoing a load brings back that model's file. If the
+ * file isn't known, the model becomes unnamed.
+ *
+ * __modelFiles maps the name the server gives each loaded model to its file.
+ * An insert gives the model a new name but not a new file, so both names share
+ * one entry.
+ *
+ * @param step the RESETM step
+ */
+function __updateSaveas(step)
+{
+	// the state sent when joining a session has no names
+	if( step['new_name'] == undefined )
+		return;
+
+	/* the answer to our own load can arrive before or after this step, so
+		__saveas may already be the new file */
+	const own_load = step['load'] && __lastLoad &&
+		step['new_name'].startsWith(__lastLoad['model']) ? __lastLoad : undefined;
+
+	const old_file = (__modelFiles[step['old_name']] ??= {});
+	old_file['saveas'] = own_load ? own_load['old_saveas'] : __saveas;
+
+	// 'insert' is an offset, which can be 0
+	if( typeof step['insert'] == 'number' )
+	{
+		__modelFiles[step['new_name']] = old_file;
+		return;
+	}
+
+	if( own_load )
+	{
+		__modelFiles[step['new_name']] = {'saveas': own_load['saveas']};
+		__lastLoad = undefined;
+	}
+	__saveas = __modelFiles[step['new_name']]?.['saveas'];
 }
 
 /**

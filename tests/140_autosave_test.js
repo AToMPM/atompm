@@ -223,6 +223,27 @@ module.exports = {
             .waitForElementVisible('#new_file', 5000, "Save asks for a file name");
     },
 
+    'Undoing a load restores the file name': async function (client) {
+        const undo_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/undo"]';
+        const redo_button = '[id="/Toolbars/MainMenu/MainMenu.buttons.model/redo"]';
+        const second_model = '/second.model';
+        fs.copyFileSync(user_folder + model, user_folder + second_model);
+
+        set_autosave_mode('backup');
+        await user_utils.open_atompm(client);
+        model_utils.load_multiple_models(client, [model, second_model]);
+        wait_for_toolbar_button(client, undo_button, "undo");
+
+        client.click(undo_button);
+        client.expect.title().to.contain(model).before(5000);
+        client.click(redo_button);
+        client.expect.title().to.contain(second_model).before(5000);
+        client.click(undo_button);
+        client.expect.title().to.contain(model).before(5000);
+        client.click(undo_button);
+        client.expect.title().to.contain('+ [Unnamed]').before(5000);
+    },
+
     'Failed save stays unsaved': async function (client) {
         // the server can't write to a name that is a folder
         const folder = '/folder.model';

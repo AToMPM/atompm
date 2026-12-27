@@ -774,10 +774,11 @@ WindowManagement = function(){
                      }
                  }
                  if( fname ){
-						c.__saveas = fname;
 						if( option.length > 2 ){
 							c._loadModel(fname);
 						}
+						else
+							c.__saveas = fname;
 				}	
 			  };
 		onspawn();
