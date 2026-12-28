@@ -1,9 +1,20 @@
 // Drawing and editing on the canvas.
 
+const assert = require('node:assert/strict');
 const div_utils = require('./div_utils');
 
 // Length of each mouse move in ms; WebDriver's default is 100.
 const MOVE_MS = 20;
+
+function find(client, selector, found) {
+    // Report a missing element here, before a later action tries to use it.
+    return client.findElement({ selector, suppressNotFoundErrors: true, abortOnFailure: true }, response => {
+        const element = response?.value;
+        assert.ok(typeof element?.getId === 'function' && element.getId(),
+            "Canvas element not found: " + selector);
+        found(element);
+    });
+}
 
 function create_class(client, x, y, i, element_type) {
 
@@ -16,7 +27,6 @@ function create_class(client, x, y, i, element_type) {
         class_div = div_utils.get_element_div(element_type, i);
     }
 
-    //const canvas = client.findElement(div_utils.canvas);
     client.perform(function () {
         const actions = this.actions({ async: false });
         return actions
@@ -59,13 +69,9 @@ function create_assoc(client, start_div, end_div, relation_div, offset, offset2)
 
     client.execute(icon_ids, [], response => {
         ids_before = response.value;
-    })
-        .findElement(start_div, response => {
-            start = response.value;
-        })
-        .findElement(end_div, response => {
-            end = response.value;
-        })
+    });
+    find(client, start_div, element => { start = element; });
+    find(client, end_div, element => { end = element; })
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
@@ -111,20 +117,15 @@ function move_element(client, from_div, to_div, from_offset, to_offset) {
 
     ensure_nothing_selected(client, "move_element");
 
+    let start, end;
+    find(client, from_div, element => { start = element; });
+    find(client, to_div, element => { end = element; });
+
     // remember where the element is, to check below that the drag moved it
     let before;
     client.getLocation(from_div, response => {
         before = response.value;
-    });
-
-    let start, end;
-    client.findElement(from_div, response => {
-        start = response.value;
     })
-        .findElement(to_div, response => {
-            end = response.value;
-        })
-
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
@@ -175,10 +176,8 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
     ensure_nothing_selected(client, "set_attribs");
     let ele;
 
-    client.waitForElementPresent(element_div, 2000, "Find element for attrib set: " + element_div)
-        .findElement(element_div, response => {
-            ele = response.value;
-        })
+    client.waitForElementPresent(element_div, 2000, "Find element for attrib set: " + element_div);
+    find(client, element_div, element => { ele = element; })
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
@@ -201,9 +200,7 @@ function set_attribs(client, num, attrs, element_type, div_suffix, offset) {
         .perform((function (attrs) {
             let ele2;
             for (const [key, value] of Object.entries(attrs)) {
-                client.findElement(key, response => {
-                    ele2 = response.value;
-                })
+                find(client, key, element => { ele2 = element; })
                     .perform(function () {
                         if (key.includes("checkbox") || key.includes("choice_") || key.includes("boolean")) {
                             client.moveToElement(ele2, offset[0], offset[1])
@@ -242,9 +239,7 @@ function delete_element(client, element) {
     ensure_nothing_selected(client, "delete_element");
 
     let ele;
-    client.findElement(element, response => {
-        ele = response.value;
-    })
+    find(client, element, found => { ele = found; })
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
@@ -266,9 +261,7 @@ function hit_control_element(client, element) {
     //deselect_all(client);
 
     let ele;
-    client.findElement(element, response => {
-        ele = response.value;
-    })
+    find(client, element, found => { ele = found; })
         .perform(function () {
             const actions = this.actions({ async: false });
             return actions
