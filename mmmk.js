@@ -711,12 +711,14 @@ module.exports = {
         1. create new step-checkpoint or re-use a 'zombie' step-checkpoint (zombie
               step-checkpoints (SC) are SCs associated to failed or effectless user
             operations... they are recognizable as SCs with no following log
-            entries... there's at most 1 zombie SC in the log at any given time) */
+            entries... there's at most 1 zombie SC in the log at any given time)...
+              only the entry before the journal index counts: entries after it were
+            undone, and the next logged operation removes them */
     '__setStepCheckpoint':
         function () {
             this.undoredoJournal = undefined;
-            if (this.journal.length == 0 ||
-                this.journal[this.journal.length - 1]['op'] != 'MKSTPCHKPT')
+            let last = this.journal[this.journalIndex - 1];
+            if (last == undefined || last['op'] != 'MKSTPCHKPT')
                 this.__log({'op': 'MKSTPCHKPT'});
         },
 
@@ -732,9 +734,8 @@ module.exports = {
     'setUserCheckpoint':
         function (name) {
             this.undoredoJournal = undefined;
-            if (this.journal.length == 0 ||
-                this.journal[this.journal.length - 1]['op'] != 'MKUSRCHKPT' ||
-                this.journal[this.journal.length - 1]['name'] != name)
+            let last = this.journal[this.journalIndex - 1];
+            if (last == undefined || last['op'] != 'MKUSRCHKPT' || last['name'] != name)
                 this.__log({'op': 'MKUSRCHKPT', 'name': name});
         },
 

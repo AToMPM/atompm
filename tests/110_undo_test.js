@@ -105,5 +105,54 @@ module.exports = {
             .waitForElementPresent(second, 1000, "Second copied class is still there");
     },
 
+    'One undo reverts one edit after undoing an edit without a change': function (client) {
+        const formalism = '/Formalisms/__LanguageSyntax__/SimpleClassDiagram/SimpleClassDiagram.umlIcons.metamodel';
+        const class_icon = "#\\/Formalisms\\/__LanguageSyntax__\\/SimpleClassDiagram\\/SimpleClassDiagram\\.umlIcons\\.metamodel\\/ClassIcon";
+        const undo_btn = "#\\/Toolbars\\/MainMenu\\/MainMenu\\.buttons\\.model\\/undo";
+        const name_field = "#tr_name > td:nth-child(2) > textarea";
+        const label = { locateStrategy: 'xpath', selector: "//*[local-name()='tspan' and text()='ClassA']" };
+        const editor = '[id^="div_dialog_"] textarea';
+
+        model_utils.load_toolbar(client, [formalism]);
+        client.waitForElementPresent(class_icon, 2000, "Check for class icon...")
+            .click(class_icon);
+
+        const first = canvas_utils.create_class(client, 100, 200, 0);
+        canvas_utils.set_attribs(client, 0, { [name_field]: "ClassA" });
+
+        // Shift + middle click on the name opens the text editor: enter
+        // the same name again, and undo that
+        let target;
+        client.waitForElementVisible(label, 5000, "Name is visible")
+            .findElement(label, result => { target = result.value; })
+            .perform(function () {
+                return this.actions({ async: false })
+                    .keyDown(client.Keys.SHIFT).move({ origin: target, duration: 20 })
+                    .press(1).release(1).keyUp(client.Keys.SHIFT);
+            })
+            .waitForElementVisible(editor, 5000, "Text editor opens")
+            .assert.valueEquals(editor, "ClassA")
+            .updateValue(editor, "ClassA")
+            .click("#dialog_btn")
+            .waitForElementNotPresent(editor, 5000, "Text editor closes");
+        // nothing on the page shows that this edit, or its undo, is done
+        client.pause(500);
+        client.click(undo_btn);
+        client.pause(500);
+
+        const second = canvas_utils.create_class(client, 400, 200, 1);
+        client.click(undo_btn);
+        client.waitForElementNotPresent(second, 2000, "Second class undone");
+        client.pause(500);
+        // the canvas can still show the old name, so look in the edit dialog
+        client.click(first)
+            .waitForElementPresent('rect.canvas_selection', 2000, "First class selected")
+            .perform(function () {
+                return this.actions({ async: false }).sendKeys(client.Keys.INSERT);
+            })
+            .waitForElementVisible(name_field, 5000, "Editing menu opens")
+            .assert.valueEquals(name_field, "ClassA", "First class keeps its name");
+    },
+
 
 };
